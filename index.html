@@ -369,7 +369,7 @@ $('fAcceso').addEventListener('submit', function(e){
   if (c.length < 10) { $('accErr').textContent = 'El código tiene 10 letras o números (XXXXX-XXXXX).'; return; }
   if (!servidor()) { $('accErr').textContent = 'Este dispositivo todavía no sabe dónde están tus albaranes. Abre una vez el enlace que te envió tu gestor (después ya podrás entrar solo con el código).'; return; }
   $('bEntrar').disabled = true; $('bEntrar').textContent = 'Comprobando…'; $('accErr').textContent = '';
-  pide({ accion:'portalApp', c:c }).then(function(r){
+  pide({ accion:'portalApp', cod:c }).then(function(r){
     if (!r.ok) throw new Error(r.error || 'Código no válido');
     EST.c = c; EST.data = r; EST.t = Date.now(); guarda();
     ponHash(); muestraApp(); pinta();
@@ -385,7 +385,7 @@ function ponHash(){
 function carga(manual){
   if (cargando) return; cargando = true;
   $('bRefresca').classList.add('gira');
-  pide({ accion:'portalApp', c:EST.c }).then(function(r){
+  pide({ accion:'portalApp', cod:EST.c }).then(function(r){
     if (!r.ok) {
       if (r.noValido) { EST.data = null; guarda(); return muestraAcceso(r.error); }
       throw new Error(r.error || 'Error del servidor');
@@ -583,7 +583,7 @@ function abrePdf(id){
   var desdeCache = window.caches ? caches.open('albjmls-pdf').then(function(c){ return c.match(clave); }).then(function(r){ return r ? r.blob() : null; }).catch(function(){ return null; }) : Promise.resolve(null);
   desdeCache.then(function(b){
     if (b) return b;
-    return pide({ accion:'portalPdf', c:EST.c, id:id }, 90000).then(function(r){
+    return pide({ accion:'portalPdf', cod:EST.c, id:id }, 90000).then(function(r){
       if (!r.ok) throw new Error(r.error || 'No se pudo abrir el PDF');
       var blob = new Blob([b64aBytes(r.b64)], { type:'application/pdf' });
       if (window.caches) caches.open('albjmls-pdf').then(function(c){ c.put(clave, new Response(blob)); }).catch(function(){});

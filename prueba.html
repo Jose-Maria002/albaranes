@@ -55,7 +55,7 @@ $('b').onclick=async function(){
     var m='✓ Conexión correcta ('+a.ms+' ms)\nServidor: '+(a.j.app||'?')+' · versión '+(a.j.version||'?');
     var c=$('c').value.toUpperCase().replace(/[^A-Z0-9]/g,'');
     if(c){
-      var b=await pide(u+'?accion=portalApp&c='+encodeURIComponent(c));
+      var b=await pide(u+'?accion=portalApp&cod='+encodeURIComponent(c));
       m+=b.j.ok?'\n✓ Código correcto: '+b.j.cliente+' · '+b.j.albs.length+' albaranes ('+b.ms+' ms)':'\n✗ Código: '+(b.j.error||'no válido');
     }
     if((a.j.version||0)<7) m+='\n\nNota: el Apps Script es la versión '+a.j.version+'. Para la app hace falta la versión 7.';
