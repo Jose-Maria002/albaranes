@@ -1,0 +1,21 @@
+APP DE ALBARANES · José María Luque Sánchez
+===========================================
+
+Qué hay en esta carpeta (súbela ENTERA, tal cual, a GitHub Pages):
+  index.html             la app
+  config.js              opcional: URL /exec de tu Apps Script (para entrar solo con el código)
+  manifest.webmanifest   datos para instalarla como app
+  sw.js                  permite instalarla y abrirla sin conexión
+  icons/                 logo JMLS e iconos
+  pdfjs/                 visor de PDF (pdf.js, licencia Apache 2.0)
+  prueba.html            página de prueba de conexión
+
+Publicar en GitHub Pages (gratis):
+  1. github.com → New repository → nombre «albaranes» → Public → Create.
+  2. «uploading an existing file» → arrastra todo el contenido de esta carpeta → Commit changes.
+  3. Settings → Pages → Deploy from a branch → main / (root) → Save.
+  4. La app queda en https://TUUSUARIO.github.io/albaranes/
+  5. En GestiónPro: cliente → Facturas recibidas → «Portal del cliente» → «Dirección de la app» → pega esa dirección.
+
+Actualizar la app más adelante: sube los archivos cambiados al mismo repositorio y cambia
+'albjmls-v1' por 'albjmls-v2' (v3…) en sw.js para que los móviles con la app instalada la renueven.

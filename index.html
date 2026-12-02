@@ -1,0 +1,651 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Albaranes · José María Luque Sánchez</title>
+<meta name="description" content="Consulta de albaranes por proveedor, fecha y estado, con el PDF de cada uno.">
+<meta name="theme-color" content="#0F1E33">
+<meta name="robots" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Albaranes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+:root{
+  --navy:#0F1E33;--navy2:#1A2C47;--gold:#C9A24A;--gold2:#E9D9B0;--cream:#F5F2EB;--card:#fff;
+  --ink:#1B2433;--mut:#6B7280;--line:#E6E1D6;--ok:#1F7A4D;--okb:#E6F4EC;--pd:#9A5B0B;--pdb:#FCF0DC;--err:#B42318;
+  --r:14px;--safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{background:var(--cream);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;-webkit-font-smoothing:antialiased;min-height:100vh}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+.hidden{display:none!important}
+.num{font-variant-numeric:tabular-nums}
+
+/* ---------- Acceso ---------- */
+#acceso{min-height:100vh;background:var(--navy);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:calc(24px + var(--safe-t)) 20px calc(24px + var(--safe-b))}
+#acceso .logo{width:min(420px,88vw);height:auto;margin-bottom:28px}
+.acc-card{width:min(400px,100%);background:var(--card);border-radius:18px;padding:24px 22px;box-shadow:0 20px 50px rgba(0,0,0,.35)}
+.acc-card h1{font:600 21px/1.25 Georgia,"Iowan Old Style","Times New Roman",serif;margin:0 0 6px}
+.acc-card p{margin:0 0 18px;color:var(--mut);font-size:14px}
+.acc-card label{display:block;font-size:12px;font-weight:650;color:var(--mut);letter-spacing:.05em;text-transform:uppercase;margin-bottom:6px}
+#codigo{width:100%;padding:14px;border:1.5px solid var(--line);border-radius:12px;font-size:20px;letter-spacing:.12em;text-align:center;text-transform:uppercase;font-variant-numeric:tabular-nums}
+#codigo:focus{outline:none;border-color:var(--gold)}
+.btn-main{width:100%;margin-top:14px;padding:14px;border:0;border-radius:12px;background:var(--navy);color:#fff;font-weight:650;font-size:16px}
+.btn-main:disabled{opacity:.6}
+.acc-err{color:var(--err);font-size:13.5px;margin-top:12px;min-height:1em}
+.acc-pie{color:#9AA6B8;font-size:12.5px;margin-top:22px;text-align:center;max-width:380px}
+
+/* ---------- Cabecera ---------- */
+header{background:var(--navy);color:#fff;position:sticky;top:0;z-index:20;padding-top:var(--safe-t);box-shadow:0 1px 0 rgba(255,255,255,.06)}
+.hd{max-width:1100px;margin:0 auto;display:flex;align-items:center;gap:12px;padding:10px 16px;min-height:60px}
+.hd .mono{width:40px;height:40px;border-radius:8px;display:block}
+.hd .horiz{height:54px;display:none}
+.hd .f1{flex:1;min-width:0}
+.hd .cli{font:600 16px/1.2 Georgia,"Iowan Old Style",serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hd .sub{font-size:12px;color:#AEB9CA;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ib{width:40px;height:40px;border-radius:10px;border:1px solid rgba(255,255,255,.16);background:transparent;color:#fff;display:grid;place-items:center;flex:none}
+.ib svg{width:20px;height:20px}
+.ib.gira svg{animation:gira 1s linear infinite}
+@keyframes gira{to{transform:rotate(360deg)}}
+.menu{position:absolute;right:12px;top:calc(60px + var(--safe-t));background:#fff;color:var(--ink);border-radius:12px;box-shadow:0 12px 40px rgba(15,30,51,.25);min-width:230px;overflow:hidden;z-index:30}
+.menu button{display:block;width:100%;text-align:left;padding:13px 16px;border:0;background:none;border-bottom:1px solid var(--line)}
+.menu button:last-child{border-bottom:0}
+.menu button:hover{background:var(--cream)}
+
+main{max-width:1100px;margin:0 auto;padding:14px 16px calc(30px + var(--safe-b))}
+.aviso{background:#FFF8E6;border:1px solid #F1DDA6;color:#6B4E0E;border-radius:12px;padding:10px 14px;font-size:13.5px;margin-bottom:12px;display:flex;gap:10px;align-items:center}
+.aviso .f1{flex:1}
+.aviso button{border:0;background:none;color:inherit;font-weight:650;padding:4px}
+.aviso.err{background:#FDF0EE;border-color:#F3C3BC;color:var(--err)}
+
+/* ---------- Totales ---------- */
+.stats{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:10px;margin-bottom:14px}
+.st{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;text-align:left;min-width:0;display:flex;flex-direction:column;justify-content:flex-start}
+button.st{border:1px solid var(--line)}
+button.st.on{border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold)}
+.st .k{font-size:11.5px;color:var(--mut);font-weight:650;letter-spacing:.05em;text-transform:uppercase;display:flex;align-items:center;gap:6px}
+.st .v{font-size:21px;font-weight:700;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st .s{font-size:12.5px;color:var(--mut)}
+.st.total{background:var(--navy);border-color:var(--navy);color:#fff}
+.st.total .k{color:var(--gold2)}.st.total .s{color:#AEB9CA}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.dot.pd{background:#E0A43A}.dot.ok{background:#3BA36F}
+
+/* ---------- Filtros ---------- */
+.filtros{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px;margin-bottom:14px;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1.2fr) auto;gap:10px;align-items:end}
+.filtros>*{min-width:0}
+.fl label{display:block;font-size:11.5px;color:var(--mut);font-weight:650;letter-spacing:.05em;text-transform:uppercase;margin-bottom:4px}
+.fl input,.fl select{width:100%;padding:10px 11px;border:1px solid var(--line);border-radius:10px;background:#fff;min-height:42px}
+.fl input:focus,.fl select:focus{outline:none;border-color:var(--gold)}
+.busca{position:relative}
+.busca svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);width:17px;height:17px;color:var(--mut)}
+.busca input{padding-left:35px}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff;min-height:42px}
+.seg button{flex:1;border:0;background:none;padding:8px 12px;font-size:13.5px;white-space:nowrap;border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--navy);color:#fff;font-weight:650}
+.fila2{grid-column:1/-1;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;flex:1;min-width:0;padding:1px}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 13px;font-size:13px;white-space:nowrap}
+.chip.on{background:var(--gold);border-color:var(--gold);color:var(--navy);font-weight:650}
+.fechas{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.limpia{border:0;background:none;color:var(--navy);text-decoration:underline;font-size:13px;padding:6px}
+
+.barra{display:flex;align-items:center;gap:10px;margin:2px 0 10px}
+.barra .f1{flex:1;color:var(--mut);font-size:13px}
+.seg.peq{min-height:36px}.seg.peq button{padding:6px 12px;font-size:13px}
+
+/* ---------- Lista ---------- */
+.grupo{background:var(--card);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;margin-bottom:12px}
+.gh{display:flex;align-items:baseline;gap:8px;padding:11px 14px;background:#FAF8F3;border-bottom:1px solid var(--line)}
+.gh b{font:600 15.5px/1.3 Georgia,"Iowan Old Style",serif;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gh .c{color:var(--mut);font-size:12.5px;white-space:nowrap}
+.gh .t{margin-left:auto;font-weight:700;white-space:nowrap}
+.cab,.al{display:grid;grid-template-columns:96px minmax(0,1.6fr) minmax(0,1fr) 150px 110px 92px;gap:12px;align-items:center;padding:10px 14px}
+.porprov .cab,.porprov .al{grid-template-columns:96px minmax(0,1.2fr) 150px 110px 92px}
+.porprov .x-prov{display:none}
+.cab{font-size:11px;color:var(--mut);font-weight:650;letter-spacing:.05em;text-transform:uppercase;padding-top:8px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.al{border-bottom:1px solid var(--line);background:#fff;width:100%;border-left:0;border-right:0;border-top:0;text-align:left}
+.al:last-child{border-bottom:0}
+.al.conpdf:hover{background:#FBFAF6}
+.al .fe{color:var(--mut);font-size:13.5px}
+.al .pr{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.al .nu{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.al .im{text-align:right;font-weight:700;white-space:nowrap}
+.al .im.neg{color:var(--err)}
+.r{text-align:right}
+.tag{display:inline-flex;align-items:center;gap:5px;font-size:12px;padding:3px 9px;border-radius:999px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.tag.ok{background:var(--okb);color:var(--ok)}.tag.pd{background:var(--pdb);color:var(--pd)}
+.pdfb{display:inline-flex;align-items:center;justify-content:center;gap:5px;border:1px solid var(--gold);color:var(--navy);background:#FBF6EA;border-radius:8px;padding:6px 10px;font-size:13px;font-weight:650;white-space:nowrap}
+.pdfb svg{width:15px;height:15px}
+.nopdf{font-size:12px;color:#A3A9B4;white-space:nowrap}
+.vacio{padding:40px 16px;text-align:center;color:var(--mut)}
+.cargando{padding:60px 16px;text-align:center;color:var(--mut)}
+.mas{display:block;margin:6px auto 0;border:1px solid var(--line);background:#fff;border-radius:10px;padding:10px 18px}
+footer{text-align:center;color:var(--mut);font-size:12px;padding:8px 16px calc(24px + var(--safe-b))}
+footer img{height:30px;opacity:.9;margin-bottom:6px;border-radius:6px}
+
+/* ---------- Móvil ---------- */
+@media (max-width:760px){
+  .stats{grid-template-columns:1fr 1fr}
+  .stats .total{grid-column:1/-1;flex-direction:row;align-items:center;justify-content:space-between;gap:10px}
+  .stats .total .v{font-size:25px}
+  .filtros{grid-template-columns:minmax(0,1fr);padding:10px;gap:8px}
+  .filtros .fl>label{display:none}
+  .fechas .fl>label{display:block}
+  .fechas{grid-template-columns:1fr 1fr}
+  .cab{display:none}
+  .al,.porprov .al{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"pr im" "nu es" "fe pd";gap:3px 10px;padding:11px 14px}
+  .al .pr{grid-area:pr}.al .nu{grid-area:nu;color:var(--ink);font-size:13.5px}.al .fe{grid-area:fe;font-size:12.5px}
+  .al .im{grid-area:im;font-size:15.5px}.al .es{grid-area:es;justify-self:end}.al .pd{grid-area:pd;justify-self:end}
+  .porprov .al{grid-template-areas:"fe im" "nu es" ". pd"}
+  .porprov .al .fe{font-size:14px;color:var(--ink);font-weight:600}
+  .porprov .x-prov{display:none}
+  .pdfb{padding:5px 10px}
+  .gh{padding:10px 14px}
+}
+@media (min-width:761px){ .hd .mono{display:none} .hd .horiz{display:block} .hd{min-height:68px} .menu{top:calc(68px + var(--safe-t))} }
+
+/* ---------- Visor PDF ---------- */
+#visor{position:fixed;inset:0;background:#2B2F36;z-index:50;display:flex;flex-direction:column}
+.vh{background:var(--navy);color:#fff;display:flex;align-items:center;gap:8px;padding:calc(8px + var(--safe-t)) 10px 8px}
+.vh .f1{flex:1;min-width:0}
+.vh .t1{font-weight:650;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vh .t2{font-size:12px;color:#AEB9CA;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#vpag{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:12px 0 calc(20px + var(--safe-b));text-align:center}
+#vpag canvas{display:block;margin:0 auto 12px;background:#fff;box-shadow:0 4px 18px rgba(0,0,0,.35);max-width:none}
+.vmsg{color:#D6DBE3;padding:60px 20px;font-size:14.5px}
+.vzoom{position:absolute;right:14px;bottom:calc(16px + var(--safe-b));display:flex;flex-direction:column;gap:8px}
+.vzoom button{width:44px;height:44px;border-radius:50%;border:0;background:rgba(15,30,51,.92);color:#fff;font-size:22px;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+.spin{width:30px;height:30px;border:3px solid rgba(255,255,255,.25);border-top-color:var(--gold);border-radius:50%;animation:gira .9s linear infinite;margin:0 auto 14px}
+.spin.osc{border-color:rgba(15,30,51,.12);border-top-color:var(--gold)}
+
+/* ---------- Instalar en iPhone ---------- */
+.hoja{position:fixed;inset:0;background:rgba(15,30,51,.55);z-index:60;display:flex;align-items:flex-end;justify-content:center}
+.hoja>div{background:#fff;border-radius:18px 18px 0 0;padding:22px 20px calc(22px + var(--safe-b));width:min(520px,100%)}
+.hoja h3{margin:0 0 10px;font:600 19px/1.3 Georgia,serif}
+.hoja ol{margin:0 0 16px;padding-left:20px;line-height:1.7}
+@media (min-width:761px){ .hoja{align-items:center} .hoja>div{border-radius:18px} }
+</style>
+</head>
+<body>
+
+<!-- Pantalla de acceso -->
+<section id="acceso" class="hidden">
+  <img class="logo" src="icons/logo-horizontal.png" alt="José María Luque Sánchez · Gestión contable y administrativa">
+  <form class="acc-card" id="fAcceso" autocomplete="off">
+    <h1>Consulta de albaranes</h1>
+    <p>Escribe el código que te ha dado tu gestor o abre el enlace que te envió.</p>
+    <label for="codigo">Código de acceso</label>
+    <input id="codigo" inputmode="text" autocapitalize="characters" spellcheck="false" placeholder="XXXXX-XXXXX" maxlength="40">
+    <button class="btn-main" id="bEntrar" type="submit">Entrar</button>
+    <div class="acc-err" id="accErr" role="alert"></div>
+  </form>
+  <div class="acc-pie">Solo consulta. Cada código da acceso únicamente a los albaranes de su titular.</div>
+</section>
+
+<!-- App -->
+<section id="app" class="hidden">
+  <header>
+    <div class="hd">
+      <img class="mono" src="icons/icon-192.png" alt="JM">
+      <img class="horiz" src="icons/logo-horizontal.png" alt="José María Luque Sánchez · Gestión contable y administrativa">
+      <div class="f1"><div class="cli" id="hCli">Albaranes</div><div class="sub" id="hSub"></div></div>
+      <button class="ib" id="bRefresca" title="Actualizar" aria-label="Actualizar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button>
+      <button class="ib" id="bMenu" title="Menú" aria-label="Menú" aria-haspopup="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    </div>
+    <div class="menu hidden" id="menu" role="menu">
+      <button id="mInstalar" class="hidden" role="menuitem">📲 Instalar como app</button>
+      <button id="mRefresca" role="menuitem">↻ Actualizar ahora</button>
+      <button id="mSalir" role="menuitem">⎋ Salir / usar otro código</button>
+    </div>
+  </header>
+  <main>
+    <div id="avisos"></div>
+    <div class="stats">
+      <div class="st total"><div><div class="k">Importe total</div><div class="s" id="sNum">0 albaranes</div></div><div class="v num" id="sTot">0,00 €</div></div>
+      <button class="st" id="sbPd" data-est="pd"><div class="k"><span class="dot pd"></span>Pendientes de factura</div><div class="v num" id="sPd">0</div><div class="s num" id="sPdI">0,00 €</div></button>
+      <button class="st" id="sbOk" data-est="ok"><div class="k"><span class="dot ok"></span>Facturados</div><div class="v num" id="sOk">0</div><div class="s num" id="sOkI">0,00 €</div></button>
+    </div>
+
+    <div class="filtros">
+      <div class="fl busca"><label for="fTxt">Buscar</label><div style="position:relative"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="fTxt" type="search" placeholder="Nº de albarán, proveedor o factura" enterkeyhint="search"></div></div>
+      <div class="fl"><label for="fProv">Proveedor</label><select id="fProv"></select></div>
+      <div class="fl"><label>Estado</label><div class="seg" id="fEst"><button data-v="" class="on">Todos</button><button data-v="pd">Pendientes</button><button data-v="ok">Facturados</button></div></div>
+      <div class="fila2">
+        <div class="chips" id="fPer">
+          <button class="chip on" data-r="todo">Todo</button>
+          <button class="chip" data-r="mes">Este mes</button>
+          <button class="chip" data-r="mesAnt">Mes pasado</button>
+          <button class="chip" data-r="tri">Este trimestre</button>
+          <button class="chip" data-r="anyo">Este año</button>
+          <button class="chip" data-r="anyoAnt">Año pasado</button>
+          <button class="chip" data-r="otro">Fechas…</button>
+        </div>
+        <button class="limpia hidden" id="bLimpia">Quitar filtros</button>
+      </div>
+      <div class="fechas hidden" id="fFechas">
+        <div class="fl"><label for="fDesde">Desde</label><input type="date" id="fDesde"></div>
+        <div class="fl"><label for="fHasta">Hasta</label><input type="date" id="fHasta"></div>
+      </div>
+    </div>
+
+    <div class="barra">
+      <div class="f1" id="bInfo"></div>
+      <div class="seg peq" id="fVista"><button data-v="fecha" class="on">Por fecha</button><button data-v="prov">Por proveedor</button></div>
+    </div>
+    <div id="lista"><div class="cargando"><div class="spin osc"></div>Cargando albaranes…</div></div>
+  </main>
+  <footer><img src="icons/favicon.png" alt=""><div>José María Luque Sánchez · Gestión contable y administrativa</div><div>Consulta de solo lectura. Si echas en falta algún albarán, avisa a tu gestor.</div></footer>
+</section>
+
+<!-- Visor de PDF -->
+<section id="visor" class="hidden" role="dialog" aria-modal="true" aria-label="Albarán en PDF">
+  <div class="vh">
+    <button class="ib" id="vCerrar" aria-label="Cerrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+    <div class="f1"><div class="t1" id="vT1"></div><div class="t2" id="vT2"></div></div>
+    <button class="ib hidden" id="vCompartir" title="Compartir" aria-label="Compartir"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v13"/><path d="m7 8 5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button>
+    <button class="ib" id="vBajar" title="Descargar" aria-label="Descargar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v13"/><path d="m7 11 5 5 5-5"/><path d="M5 21h14"/></svg></button>
+  </div>
+  <div id="vpag"></div>
+  <div class="vzoom"><button id="vMas" aria-label="Ampliar">+</button><button id="vMenos" aria-label="Reducir">−</button></div>
+</section>
+
+<div class="hoja hidden" id="hojaIos"><div>
+  <h3>Instalar en el iPhone o iPad</h3>
+  <ol><li>Abre esta página en <b>Safari</b>.</li><li>Pulsa el botón <b>Compartir</b> (el cuadrado con la flecha hacia arriba).</li><li>Elige <b>Añadir a pantalla de inicio</b> y pulsa <b>Añadir</b>.</li></ol>
+  <button class="btn-main" id="bIosOk">Entendido</button>
+</div></div>
+
+<script src="config.js"></script>
+<script>
+'use strict';
+/* ======================= Utilidades ======================= */
+var $ = function (id) { return document.getElementById(id); };
+var LS = 'albjmls_v1';
+var CFG = window.PORTAL_CONFIG || {};
+var MES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function eur(n){ n = Number(n) || 0; var p = Math.abs(n).toFixed(2).split('.'); return (n < 0 ? '-' : '') + p[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ',' + p[1] + ' €'; }
+function fec(s){ return /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(8,10) + '/' + s.slice(5,7) + '/' + s.slice(0,4) : (s || 'Sin fecha'); }
+function iso(d){ return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
+function normCod(c){ return String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+function fmtCod(c){ c = normCod(c); return c.length === 10 ? c.slice(0,5) + '-' + c.slice(5) : c; }
+function sinAcentos(s){ return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''); }
+function haceCuanto(t){
+  var d = new Date(t); if (isNaN(d)) return '';
+  var hoy = new Date(), h = String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
+  var ay = new Date(hoy); ay.setDate(hoy.getDate() - 1);
+  return (iso(d) === iso(hoy) ? 'hoy' : iso(d) === iso(ay) ? 'ayer' : fec(iso(d))) + ', ' + h;
+}
+function servidorDe(s){
+  s = String(s || '').trim(); if (!s) return '';
+  if (/^https:\/\/script\.google\.com\/.+\/exec$/.test(s)) return s;
+  if (/^[A-Za-z0-9_-]{20,}$/.test(s)) return 'https://script.google.com/macros/s/' + s + '/exec';
+  return '';
+}
+
+/* ======================= Estado ======================= */
+var EST = (function(){ try { return JSON.parse(localStorage.getItem(LS) || '{}'); } catch (e) { return {}; } })();
+function guarda(){ try { localStorage.setItem(LS, JSON.stringify(EST)); } catch (e) {} }
+var F = { txt:'', prov:'', est:'', per:'todo', desde:'', hasta:'', vista:'fecha' };
+var LIMITE = 300, verTodos = false, cargando = false;
+
+// Enlace: …/#c=ABCDE-23456&s=ID_DEL_SCRIPT   (también vale ?c=…)
+(function leeEnlace(){
+  var q = new URLSearchParams((location.search || '').replace(/^\?/, '') + '&' + (location.hash || '').replace(/^#/, ''));
+  var c = normCod(q.get('c') || ''), s = servidorDe(q.get('s') || '');
+  if (!c && /^#[A-Za-z0-9-]{10,}$/.test(location.hash)) c = normCod(location.hash.slice(1));
+  if (s) EST.s = s;
+  if (c && c !== EST.c) { EST.c = c; EST.data = null; }
+  guarda();
+})();
+function servidor(){ return EST.s || servidorDe(CFG.servidor) || ''; }
+
+/* ======================= Conexión con el Apps Script ======================= */
+// fetch SIN cookies de Google: así la cuenta de Google del móvil no interviene.
+function pide(params, ms){
+  var srv = servidor();
+  if (!srv) return Promise.reject(new Error('Este dispositivo todavía no sabe dónde están tus albaranes. Abre una vez el enlace que te envió tu gestor.'));
+  var url = srv + '?' + new URLSearchParams(params).toString();
+  var ctrl = ('AbortController' in window) ? new AbortController() : null;
+  var to = setTimeout(function(){ if (ctrl) ctrl.abort(); }, ms || 45000);
+  return fetch(url, { credentials:'omit', cache:'no-store', redirect:'follow', signal: ctrl ? ctrl.signal : undefined })
+    .then(function(r){ return r.text(); })
+    .then(function(t){
+      clearTimeout(to);
+      try { var j = JSON.parse(t); if (j && j.ok === false && /clave incorrecta|acci[oó]n desconocida/i.test(j.error || '')) j = { ok:false, error:'La app todavía no está activada en el servidor. Avisa a tu gestor.' }; return j; }
+      catch (e) { throw new Error(/accounts\.google|ServiceLogin/i.test(t) ? 'El servidor pide iniciar sesión en Google. Avisa a tu gestor.' : 'Respuesta no válida del servidor. Avisa a tu gestor.'); }
+    }, function(err){
+      clearTimeout(to);
+      if (err && err.name === 'AbortError') throw new Error('El servidor tarda demasiado. Inténtalo de nuevo en un momento.');
+      if (!navigator.onLine) throw new Error('Sin conexión a Internet.');
+      return jsonp(url, ms); // último recurso, si algo bloquea fetch
+    });
+}
+var JN = 0;
+function jsonp(url, ms){
+  return new Promise(function(res, rej){
+    var cb = '__alb' + (++JN) + Date.now().toString(36), sc = document.createElement('script'), fin = false;
+    function limpia(){ fin = true; try { delete window[cb]; } catch (e) { window[cb] = undefined; } sc.remove(); clearTimeout(t); }
+    window[cb] = function(d){ if (!fin) { limpia(); res(d); } };
+    sc.onerror = function(){ if (!fin) { limpia(); rej(new Error('No se puede conectar con el servidor.')); } };
+    var t = setTimeout(function(){ if (!fin) { limpia(); rej(new Error('El servidor no responde.')); } }, ms || 45000);
+    sc.src = url + '&callback=' + cb; document.head.appendChild(sc);
+  });
+}
+
+/* ======================= Arranque ======================= */
+function arranca(){
+  if (!EST.c) return muestraAcceso();
+  muestraApp();
+  if (EST.data) pinta();
+  carga(false);
+}
+function muestraAcceso(msg){
+  $('app').classList.add('hidden'); $('acceso').classList.remove('hidden');
+  $('codigo').value = EST.c ? fmtCod(EST.c) : '';
+  $('accErr').textContent = msg || '';
+  document.title = 'Albaranes · José María Luque Sánchez';
+}
+function muestraApp(){ $('acceso').classList.add('hidden'); $('app').classList.remove('hidden'); }
+
+$('codigo').addEventListener('input', function(){
+  var c = normCod(this.value).slice(0, 10);
+  var f = c.length > 5 ? c.slice(0,5) + '-' + c.slice(5) : c;
+  if (this.value !== f && normCod(this.value).length <= 10) this.value = f;
+});
+$('fAcceso').addEventListener('submit', function(e){
+  e.preventDefault();
+  var c = normCod($('codigo').value);
+  if (c.length < 10) { $('accErr').textContent = 'El código tiene 10 letras o números (XXXXX-XXXXX).'; return; }
+  if (!servidor()) { $('accErr').textContent = 'Este dispositivo todavía no sabe dónde están tus albaranes. Abre una vez el enlace que te envió tu gestor (después ya podrás entrar solo con el código).'; return; }
+  $('bEntrar').disabled = true; $('bEntrar').textContent = 'Comprobando…'; $('accErr').textContent = '';
+  pide({ accion:'portalApp', c:c }).then(function(r){
+    if (!r.ok) throw new Error(r.error || 'Código no válido');
+    EST.c = c; EST.data = r; EST.t = Date.now(); guarda();
+    ponHash(); muestraApp(); pinta();
+  }).catch(function(err){ $('accErr').textContent = err.message || String(err); })
+    .then(function(){ $('bEntrar').disabled = false; $('bEntrar').textContent = 'Entrar'; });
+});
+// Deja el código en la dirección: en iPhone, «Añadir a pantalla de inicio» guarda esta dirección
+function ponHash(){
+  var h = '#c=' + fmtCod(EST.c) + (EST.s && EST.s !== servidorDe(CFG.servidor) ? '&s=' + (EST.s.match(/\/s\/([^/]+)\/exec$/) || [,''])[1] : '');
+  if (location.hash !== h) history.replaceState(null, '', location.pathname + location.search + h);
+}
+
+function carga(manual){
+  if (cargando) return; cargando = true;
+  $('bRefresca').classList.add('gira');
+  pide({ accion:'portalApp', c:EST.c }).then(function(r){
+    if (!r.ok) {
+      if (r.noValido) { EST.data = null; guarda(); return muestraAcceso(r.error); }
+      throw new Error(r.error || 'Error del servidor');
+    }
+    EST.data = r; EST.t = Date.now(); EST.err = ''; guarda(); ponHash();
+    pinta(); if (manual) aviso('', '✓ Datos actualizados', 2500);
+  }).catch(function(err){
+    EST.err = err.message || String(err);
+    if (!EST.data) $('lista').innerHTML = '<div class="grupo vacio">' + esc(EST.err) + '<br><br><button class="mas" onclick="carga(true)">Reintentar</button></div>';
+    else pintaCabecera();
+  }).then(function(){ cargando = false; $('bRefresca').classList.remove('gira'); });
+}
+function aviso(tipo, txt, ms){
+  var d = document.createElement('div'); d.className = 'aviso ' + (tipo || '');
+  d.innerHTML = '<span class="f1"></span><button aria-label="Cerrar">✕</button>';
+  d.firstChild.textContent = txt; d.lastChild.onclick = function(){ d.remove(); };
+  $('avisos').appendChild(d); if (ms) setTimeout(function(){ d.remove(); }, ms);
+}
+
+/* ======================= Pintar ======================= */
+function rango(r){
+  var h = new Date(), y = h.getFullYear(), m = h.getMonth();
+  if (r === 'mes') return [iso(new Date(y,m,1)), iso(new Date(y,m+1,0))];
+  if (r === 'mesAnt') return [iso(new Date(y,m-1,1)), iso(new Date(y,m,0))];
+  if (r === 'tri') { var q = Math.floor(m/3)*3; return [iso(new Date(y,q,1)), iso(new Date(y,q+3,0))]; }
+  if (r === 'anyo') return [y+'-01-01', y+'-12-31'];
+  if (r === 'anyoAnt') return [(y-1)+'-01-01', (y-1)+'-12-31'];
+  if (r === 'otro') return [F.desde, F.hasta];
+  return ['', ''];
+}
+function pintaCabecera(){
+  var D = EST.data || {};
+  $('hCli').textContent = D.cliente ? 'Albaranes de ' + D.cliente : 'Albaranes';
+  document.title = (D.cliente ? D.cliente + ' · ' : '') + 'Albaranes';
+  var sub = EST.t ? 'Actualizado: ' + haceCuanto(EST.t) : '';
+  if (EST.err) sub = (navigator.onLine ? '⚠ No se pudo actualizar' : 'Sin conexión') + (EST.t ? ' · datos de ' + haceCuanto(EST.t) : '');
+  $('hSub').textContent = sub;
+}
+function filtra(xs, sinEstado){
+  var r = rango(F.per), d = r[0], h = r[1], t = sinAcentos(F.txt).trim();
+  return xs.filter(function(a){
+    if (F.prov && a.p !== F.prov) return false;
+    if (d && a.f < d) return false;
+    if (h && a.f > h) return false;
+    if (!sinEstado && F.est && (F.est === 'ok' ? !a.fa : !!a.fa)) return false;
+    if (t && sinAcentos(a.n + ' ' + a.p + ' ' + (a.fa || '')).indexOf(t) < 0) return false;
+    return true;
+  });
+}
+function suma(xs){ return xs.reduce(function(s, a){ return s + (Number(a.t) || 0); }, 0); }
+
+function pinta(){
+  pintaCabecera();
+  var D = EST.data; if (!D) return;
+  var albs = (D.albs || []).slice().sort(function(a, b){ return b.f.localeCompare(a.f) || a.p.localeCompare(b.p, 'es') || String(b.n).localeCompare(String(a.n)); });
+
+  // Proveedores (con recuento)
+  var cnt = {}; albs.forEach(function(a){ cnt[a.p] = (cnt[a.p] || 0) + 1; });
+  var ps = Object.keys(cnt).sort(function(a, b){ return a.localeCompare(b, 'es'); });
+  if (F.prov && !cnt[F.prov]) F.prov = '';
+  $('fProv').innerHTML = '<option value="">Todos los proveedores (' + ps.length + ')</option>' + ps.map(function(p){ return '<option value="' + esc(p) + '"' + (p === F.prov ? ' selected' : '') + '>' + esc(p) + ' (' + cnt[p] + ')</option>'; }).join('');
+
+  // Totales: sobre lo filtrado sin tener en cuenta el estado, para que siempre se vean pendientes y facturados
+  var base = filtra(albs, true), pd = base.filter(function(a){ return !a.fa; }), ok = base.filter(function(a){ return !!a.fa; });
+  var xs = filtra(albs, false);
+  $('sTot').textContent = eur(suma(xs));
+  $('sNum').textContent = xs.length + (xs.length === 1 ? ' albarán' : ' albaranes') + (F.est ? (F.est === 'pd' ? ' pendientes' : ' facturados') : '');
+  $('sPd').textContent = pd.length; $('sPdI').textContent = eur(suma(pd));
+  $('sOk').textContent = ok.length; $('sOkI').textContent = eur(suma(ok));
+  $('sbPd').classList.toggle('on', F.est === 'pd'); $('sbOk').classList.toggle('on', F.est === 'ok');
+
+  var hayFiltro = F.txt || F.prov || F.est || F.per !== 'todo';
+  $('bLimpia').classList.toggle('hidden', !hayFiltro);
+  var r = rango(F.per);
+  $('bInfo').textContent = (F.per !== 'todo' && (r[0] || r[1]) ? (r[0] ? fec(r[0]) : '…') + ' – ' + (r[1] ? fec(r[1]) : '…') : (albs.length + ' albaranes en total'));
+
+  if (!xs.length) {
+    $('lista').innerHTML = '<div class="grupo vacio">' + (albs.length ? 'No hay albaranes con estos filtros.' : 'Todavía no hay albaranes.') + '</div>';
+    return;
+  }
+  var porProv = F.vista === 'prov';
+  if (porProv) xs.sort(function(a, b){ return a.p.localeCompare(b.p, 'es') || b.f.localeCompare(a.f); });
+  var mostrar = verTodos ? xs : xs.slice(0, LIMITE);
+  var g = {}, orden = [];
+  xs.forEach(function(a){ var k = porProv ? a.p : (a.f || '').slice(0, 7); if (!g[k]) { g[k] = { xs: [], vis: [] }; orden.push(k); } g[k].xs.push(a); });
+  mostrar.forEach(function(a){ g[porProv ? a.p : (a.f || '').slice(0, 7)].vis.push(a); });
+  var html = orden.filter(function(k){ return g[k].vis.length; }).map(function(k){
+    var tit = porProv ? k : (/^\d{4}-\d{2}$/.test(k) ? MES[+k.slice(5) - 1] + ' ' + k.slice(0, 4) : 'Sin fecha');
+    var n = g[k].xs.length;
+    return '<div class="grupo' + (porProv ? ' porprov' : '') + '"><div class="gh"><b>' + esc(tit) + '</b><span class="c">' + n + (n === 1 ? ' albarán' : ' albaranes') + '</span><span class="t num">' + eur(suma(g[k].xs)) + '</span></div>' +
+      '<div class="cab"><span>Fecha</span><span class="x-prov">Proveedor</span><span>Nº albarán</span><span>Factura</span><span class="r">Importe</span><span class="r">PDF</span></div>' +
+      g[k].vis.map(fila).join('') + '</div>';
+  }).join('');
+  if (!verTodos && xs.length > LIMITE) html += '<button class="mas" onclick="verTodos=true;pinta()">Ver los ' + (xs.length - LIMITE) + ' albaranes restantes</button>';
+  $('lista').innerHTML = html;
+}
+function fila(a){
+  var est = a.fa ? '<span class="tag ok">✓ Factura ' + esc(a.fa) + '</span>' : '<span class="tag pd">Pendiente de factura</span>';
+  var pdf = a.pdf ? '<span class="pdfb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>Ver PDF</span>' : '<span class="nopdf">Sin PDF</span>';
+  var tag = a.pdf ? 'button' : 'div';
+  return '<' + tag + ' class="al' + (a.pdf ? ' conpdf' : '') + '"' + (a.pdf ? ' data-id="' + esc(a.id) + '" aria-label="Ver PDF del albarán ' + esc(a.n || 's/n') + '"' : '') + '>' +
+    '<span class="fe num">' + fec(a.f) + '</span><span class="pr x-prov">' + esc(a.p) + '</span><span class="nu num">Nº ' + esc(a.n || 's/n') + '</span>' +
+    '<span class="es">' + est + '</span><span class="im num' + (a.t < 0 ? ' neg' : '') + '">' + eur(a.t) + '</span><span class="pd r">' + pdf + '</span></' + tag + '>';
+}
+
+/* ======================= Eventos de filtros ======================= */
+$('fTxt').addEventListener('input', function(){ F.txt = this.value; verTodos = false; pinta(); });
+$('fProv').addEventListener('change', function(){ F.prov = this.value; verTodos = false; pinta(); });
+$('fEst').addEventListener('click', function(e){ var b = e.target.closest('button'); if (!b) return; ponEstado(b.dataset.v); });
+function ponEstado(v){ F.est = v; [].forEach.call($('fEst').children, function(x){ x.classList.toggle('on', x.dataset.v === v); }); verTodos = false; pinta(); }
+$('sbPd').onclick = function(){ ponEstado(F.est === 'pd' ? '' : 'pd'); };
+$('sbOk').onclick = function(){ ponEstado(F.est === 'ok' ? '' : 'ok'); };
+$('fPer').addEventListener('click', function(e){
+  var b = e.target.closest('.chip'); if (!b) return;
+  F.per = b.dataset.r; [].forEach.call($('fPer').children, function(x){ x.classList.toggle('on', x === b); });
+  $('fFechas').classList.toggle('hidden', F.per !== 'otro');
+  if (F.per !== 'otro') { var r = rango(F.per); $('fDesde').value = r[0]; $('fHasta').value = r[1]; }
+  verTodos = false; pinta();
+});
+['fDesde', 'fHasta'].forEach(function(id){ $(id).addEventListener('change', function(){ F.desde = $('fDesde').value; F.hasta = $('fHasta').value; pinta(); }); });
+$('fVista').addEventListener('click', function(e){ var b = e.target.closest('button'); if (!b) return; F.vista = b.dataset.v; [].forEach.call($('fVista').children, function(x){ x.classList.toggle('on', x === b); }); pinta(); });
+$('bLimpia').onclick = function(){
+  F.txt = ''; F.prov = ''; F.per = 'todo'; F.desde = F.hasta = ''; $('fTxt').value = ''; $('fDesde').value = $('fHasta').value = '';
+  [].forEach.call($('fPer').children, function(x){ x.classList.toggle('on', x.dataset.r === 'todo'); }); $('fFechas').classList.add('hidden');
+  ponEstado('');
+};
+$('lista').addEventListener('click', function(e){ var b = e.target.closest('.al[data-id]'); if (b) abrePdf(b.dataset.id); });
+
+/* ======================= Cabecera y menú ======================= */
+$('bRefresca').onclick = function(){ carga(true); };
+$('mRefresca').onclick = function(){ cierraMenu(); carga(true); };
+$('bMenu').onclick = function(e){ e.stopPropagation(); $('menu').classList.toggle('hidden'); };
+function cierraMenu(){ $('menu').classList.add('hidden'); }
+document.addEventListener('click', function(e){ if (!e.target.closest('#menu')) cierraMenu(); });
+$('mSalir').onclick = function(){
+  cierraMenu();
+  if (!confirm('¿Salir? Para volver a entrar necesitarás el código o el enlace.')) return;
+  EST = { s: EST.s }; guarda(); history.replaceState(null, '', location.pathname + location.search);
+  if (window.caches) caches.delete('albjmls-pdf');
+  muestraAcceso();
+};
+// Actualiza al volver a la app si han pasado más de 2 minutos
+document.addEventListener('visibilitychange', function(){ if (!document.hidden && EST.c && EST.data && Date.now() - (EST.t || 0) > 120000) carga(false); });
+window.addEventListener('online', function(){ if (EST.c) carga(false); });
+window.addEventListener('offline', pintaCabecera);
+
+/* ======================= Instalar como app ======================= */
+var promptInst = null;
+var esIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+var standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+window.addEventListener('beforeinstallprompt', function(e){ e.preventDefault(); promptInst = e; $('mInstalar').classList.remove('hidden'); if (!EST.instAviso) avisoInstalar(); });
+window.addEventListener('appinstalled', function(){ $('mInstalar').classList.add('hidden'); promptInst = null; });
+if (esIOS && !standalone) { $('mInstalar').classList.remove('hidden'); }
+$('mInstalar').onclick = function(){ cierraMenu(); instalar(); };
+function instalar(){
+  if (promptInst) { promptInst.prompt(); promptInst.userChoice.then(function(){ promptInst = null; }); }
+  else if (esIOS) $('hojaIos').classList.remove('hidden');
+  else alert('Para instalarla, abre el menú del navegador y elige «Instalar aplicación» o «Añadir a pantalla de inicio».');
+}
+function avisoInstalar(){
+  if (standalone || !EST.c) return;
+  var d = document.createElement('div'); d.className = 'aviso';
+  d.innerHTML = '<span class="f1">📲 Instala esta app en tu móvil u ordenador para abrirla con un toque.</span><button>Instalar</button><button aria-label="Cerrar">✕</button>';
+  d.children[1].onclick = function(){ d.remove(); instalar(); };
+  d.children[2].onclick = function(){ d.remove(); EST.instAviso = 1; guarda(); };
+  $('avisos').appendChild(d);
+}
+$('bIosOk').onclick = function(){ $('hojaIos').classList.add('hidden'); EST.instAviso = 1; guarda(); };
+if (esIOS && !standalone && !EST.instAviso) setTimeout(avisoInstalar, 1500);
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function(){});
+
+/* ======================= Visor de PDF ======================= */
+var PDFJS = null, V = { blob:null, nombre:'', doc:null, zoom:1, token:0 };
+function cargaPdfjs(){
+  if (PDFJS) return Promise.resolve(PDFJS);
+  return import('./pdfjs/pdf.min.js').then(function(m){
+    m.GlobalWorkerOptions.workerSrc = new URL('pdfjs/pdf.worker.min.js', location.href).href;
+    PDFJS = m; return m;
+  });
+}
+function b64aBytes(b64){ var bin = atob(b64), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+function nombrePdf(a){ return ('Albaran ' + (a.n || 'sn') + ' ' + a.p + ' ' + a.f).replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, '_').slice(0, 120) + '.pdf'; }
+
+function abrePdf(id){
+  var a = (EST.data.albs || []).filter(function(x){ return x.id === id; })[0]; if (!a) return;
+  var tk = ++V.token;
+  V.blob = null; V.doc = null; V.zoom = 1; V.nombre = nombrePdf(a);
+  $('vT1').textContent = 'Albarán ' + (a.n || 's/n') + ' · ' + eur(a.t);
+  $('vT2').textContent = a.p + ' · ' + fec(a.f);
+  $('vpag').innerHTML = '<div class="vmsg"><div class="spin"></div>Abriendo el PDF…</div>';
+  $('vCompartir').classList.add('hidden');
+  $('visor').classList.remove('hidden'); document.body.style.overflow = 'hidden';
+  history.pushState({ visor: 1 }, '', location.href);
+  var clave = new Request(location.href.split('#')[0] + '__pdf/' + EST.c + '/' + encodeURIComponent(id));
+  var desdeCache = window.caches ? caches.open('albjmls-pdf').then(function(c){ return c.match(clave); }).then(function(r){ return r ? r.blob() : null; }).catch(function(){ return null; }) : Promise.resolve(null);
+  desdeCache.then(function(b){
+    if (b) return b;
+    return pide({ accion:'portalPdf', c:EST.c, id:id }, 90000).then(function(r){
+      if (!r.ok) throw new Error(r.error || 'No se pudo abrir el PDF');
+      var blob = new Blob([b64aBytes(r.b64)], { type:'application/pdf' });
+      if (window.caches) caches.open('albjmls-pdf').then(function(c){ c.put(clave, new Response(blob)); }).catch(function(){});
+      return blob;
+    });
+  }).then(function(blob){
+    if (tk !== V.token) return;
+    V.blob = blob;
+    try { var f = new File([blob], V.nombre, { type:'application/pdf' }); if (navigator.canShare && navigator.canShare({ files:[f] })) $('vCompartir').classList.remove('hidden'); } catch (e) {}
+    return cargaPdfjs().then(function(pdfjs){
+      return blob.arrayBuffer().then(function(buf){
+        return pdfjs.getDocument({ data: new Uint8Array(buf), standardFontDataUrl: new URL('pdfjs/standard_fonts/', location.href).href, isEvalSupported:false }).promise;
+      });
+    }).then(function(doc){ if (tk !== V.token) return; V.doc = doc; return dibuja(); });
+  }).catch(function(err){
+    if (tk !== V.token) return;
+    $('vpag').innerHTML = '<div class="vmsg">' + esc(err.message || String(err)) + (V.blob ? '<br><br><button class="mas" onclick="descarga()">Descargar el PDF</button>' : '') + '</div>';
+  });
+}
+function dibuja(){
+  var doc = V.doc, tk = V.token, cont = $('vpag'); if (!doc) return Promise.resolve();
+  var ancho = Math.min(cont.clientWidth - 16, 1000) * V.zoom, dpr = Math.min(window.devicePixelRatio || 1, 3);
+  cont.innerHTML = '';
+  var p = Promise.resolve();
+  for (var i = 1; i <= doc.numPages; i++) (function(n){
+    var cv = document.createElement('canvas'); cont.appendChild(cv);
+    p = p.then(function(){
+      if (tk !== V.token) return;
+      return doc.getPage(n).then(function(pg){
+        var v1 = pg.getViewport({ scale:1 }), esc1 = ancho / v1.width, vp = pg.getViewport({ scale: esc1 * dpr });
+        // límite de tamaño del lienzo (iPhone)
+        var maxPx = 16e6, k = Math.min(1, Math.sqrt(maxPx / (vp.width * vp.height)));
+        if (k < 1) vp = pg.getViewport({ scale: esc1 * dpr * k });
+        cv.width = Math.floor(vp.width); cv.height = Math.floor(vp.height);
+        cv.style.width = Math.floor(v1.width * esc1) + 'px'; cv.style.height = Math.floor(v1.height * esc1) + 'px';
+        return pg.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
+      });
+    });
+  })(i);
+  return p;
+}
+function cierraVisor(desdeHistorial){
+  if ($('visor').classList.contains('hidden')) return;
+  V.token++; V.doc = null; $('visor').classList.add('hidden'); $('vpag').innerHTML = ''; document.body.style.overflow = '';
+  if (!desdeHistorial && history.state && history.state.visor) history.back();
+}
+function descarga(){
+  if (!V.blob) return;
+  var u = URL.createObjectURL(V.blob), a = document.createElement('a');
+  a.href = u; a.download = V.nombre; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(u); }, 60000);
+}
+$('vCerrar').onclick = function(){ cierraVisor(false); };
+$('vBajar').onclick = descarga;
+$('vCompartir').onclick = function(){ if (V.blob) navigator.share({ files:[new File([V.blob], V.nombre, { type:'application/pdf' })], title: V.nombre }).catch(function(){}); };
+$('vMas').onclick = function(){ if (V.zoom < 3) { V.zoom = Math.min(3, V.zoom * 1.4); dibuja(); } };
+$('vMenos').onclick = function(){ if (V.zoom > 1) { V.zoom = Math.max(1, V.zoom / 1.4); dibuja(); } };
+window.addEventListener('popstate', function(){ cierraVisor(true); });
+document.addEventListener('keydown', function(e){ if (e.key === 'Escape') cierraVisor(false); });
+var rzT; window.addEventListener('resize', function(){ clearTimeout(rzT); rzT = setTimeout(function(){ if (V.doc && !$('visor').classList.contains('hidden')) dibuja(); }, 250); });
+
+arranca();
+</script>
+</body>
+</html>

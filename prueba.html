@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="es"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prueba de conexión · Albaranes JMLS</title>
+<link rel="icon" href="icons/favicon.png">
+<style>
+body{margin:0;font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#f3f1ec;color:#1b2433}
+header{background:#0F1E33;padding:14px 16px;text-align:center}header img{height:52px}
+main{max-width:560px;margin:0 auto;padding:18px 16px 40px}
+h1{font-size:19px;margin:0 0 6px}p{margin:0 0 12px;color:#4a5568}
+label{display:block;font-size:12px;font-weight:600;color:#5b6474;margin:12px 0 4px;text-transform:uppercase;letter-spacing:.04em}
+input{width:100%;box-sizing:border-box;font:inherit;padding:11px 12px;border:1px solid #d6d2c8;border-radius:10px;background:#fff}
+button{margin-top:14px;width:100%;font:inherit;font-weight:650;padding:12px;border:0;border-radius:10px;background:#0F1E33;color:#fff}
+.r{margin-top:16px;padding:12px 14px;border-radius:10px;background:#fff;border:1px solid #e3dfd5;white-space:pre-wrap;font-size:13.5px}
+.ok{border-color:#9fd3b4;background:#eef8f2}.ko{border-color:#f0b4ad;background:#fdf0ee}
+small{color:#7a8291}
+</style></head><body>
+<header><img src="icons/logo-horizontal.png" alt="José María Luque Sánchez · Gestión contable y administrativa"></header>
+<main>
+<h1>Prueba de conexión</h1>
+<p>Esta página está alojada fuera de Google y pide los datos a tu Apps Script sin usar la sesión de Google del móvil. Si aquí sale «Conexión correcta», la app del portal funcionará en ese móvil.</p>
+<label for="u">URL del Apps Script (la que termina en /exec)</label>
+<input id="u" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off">
+<label for="c">Código de un cliente (opcional, con el Apps Script v7)</label>
+<input id="c" placeholder="XXXXX-XXXXX" autocomplete="off" autocapitalize="characters">
+<button id="b">Probar</button>
+<div id="r"></div>
+<p style="margin-top:18px"><small id="dev"></small></p>
+</main>
+<script>
+var $=function(i){return document.getElementById(i)};
+var q=new URLSearchParams(location.search+'&'+location.hash.replace(/^#/,''));
+if(q.get('s')) $('u').value=/^https?:/.test(q.get('s'))?q.get('s'):'https://script.google.com/macros/s/'+q.get('s')+'/exec';
+if(q.get('c')) $('c').value=q.get('c');
+$('dev').textContent='Este dispositivo: '+navigator.userAgent;
+function pinta(ok,txt){$('r').innerHTML='<div class="r '+(ok?'ok':'ko')+'"></div>';$('r').firstChild.textContent=txt}
+async function pide(url){
+  var t0=Date.now();
+  var res=await fetch(url,{credentials:'omit',cache:'no-store',redirect:'follow'});
+  var txt=await res.text(); var j;
+  try{j=JSON.parse(txt)}catch(e){throw new Error(/accounts\.google|ServiceLogin/i.test(txt)?'Google pide iniciar sesión: en la implementación, «Quién tiene acceso» debe ser «Cualquier usuario».':'La respuesta no es la del Apps Script (¿la URL termina en /exec?).')}
+  return {j:j,ms:Date.now()-t0};
+}
+$('b').onclick=async function(){
+  var u=$('u').value.trim(); if(!/^https:\/\/script\.google\.com\/.+\/exec$/.test(u)){pinta(false,'Pega la URL completa que termina en /exec.');return}
+  pinta(true,'Probando…');
+  try{
+    var a=await pide(u);
+    if(!a.j.ok) throw new Error(a.j.error||'El servidor respondió con un error');
+    var m='✓ Conexión correcta ('+a.ms+' ms)\nServidor: '+(a.j.app||'?')+' · versión '+(a.j.version||'?');
+    var c=$('c').value.toUpperCase().replace(/[^A-Z0-9]/g,'');
+    if(c){
+      var b=await pide(u+'?accion=portalApp&c='+encodeURIComponent(c));
+      m+=b.j.ok?'\n✓ Código correcto: '+b.j.cliente+' · '+b.j.albs.length+' albaranes ('+b.ms+' ms)':'\n✗ Código: '+(b.j.error||'no válido');
+    }
+    if((a.j.version||0)<7) m+='\n\nNota: el Apps Script es la versión '+a.j.version+'. Para la app hace falta la versión 7.';
+    pinta(true,m);
+  }catch(e){pinta(false,'✗ No se pudo conectar: '+(e.message||e)+'\n\n'+(navigator.onLine?'':'El dispositivo está sin Internet.'))}
+};
+if($('u').value) $('b').click();
+</script>
+</body></html>
