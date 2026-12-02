@@ -41,9 +41,14 @@ async function pide(url){
   try{j=JSON.parse(txt)}catch(e){throw new Error(/accounts\.google|ServiceLogin/i.test(txt)?'Google pide iniciar sesión: en la implementación, «Quién tiene acceso» debe ser «Cualquier usuario».':'La respuesta no es la del Apps Script (¿la URL termina en /exec?).')}
   return {j:j,ms:Date.now()-t0};
 }
+function jsonp(url){return new Promise(function(res,rej){var cb='__p'+Date.now(),sc=document.createElement('script'),t=setTimeout(function(){rej(new Error('sin respuesta'))},20000);
+  window[cb]=function(d){clearTimeout(t);sc.remove();res(d)};sc.onerror=function(){clearTimeout(t);rej(new Error('bloqueado'))};sc.src=url+(url.indexOf('?')<0?'?':'&')+'callback='+cb;document.head.appendChild(sc)})}
 $('b').onclick=async function(){
-  var u=$('u').value.trim(); if(!/^https:\/\/script\.google\.com\/.+\/exec$/.test(u)){pinta(false,'Pega la URL completa que termina en /exec.');return}
-  pinta(true,'Probando…');
+  var u=$('u').value.trim().replace(/\/(dev|exec)\/?(\?.*)?$/,function(m,k){return '/'+k});
+  if(/\/dev$/.test(u)){pinta(false,'Esa URL termina en /dev (es la de pruebas del editor). Usa la de la implementación, la que termina en /exec.');return}
+  if(/\/u\/\d+\//.test(u)) u=u.replace(/\/u\/\d+\//,'/');
+  if(!/^https:\/\/script\.google\.com\/.+\/exec$/.test(u)){pinta(false,'Pega la URL completa que termina en /exec.');return}
+  $('u').value=u; pinta(true,'Probando…');
   try{
     var a=await pide(u);
     if(!a.j.ok) throw new Error(a.j.error||'El servidor respondió con un error');
@@ -55,7 +60,17 @@ $('b').onclick=async function(){
     }
     if((a.j.version||0)<7) m+='\n\nNota: el Apps Script es la versión '+a.j.version+'. Para la app hace falta la versión 7.';
     pinta(true,m);
-  }catch(e){pinta(false,'✗ No se pudo conectar: '+(e.message||e)+'\n\n'+(navigator.onLine?'':'El dispositivo está sin Internet.'))}
+  }catch(e){
+    var msg='✗ Sin la cuenta de Google no se puede conectar ('+(e.message||e)+').';
+    if(!navigator.onLine){pinta(false,msg+'\nEl dispositivo está sin Internet.');return}
+    pinta(false,msg+'\nComprobando con tu sesión de Google…');
+    try{
+      var j=await jsonp(u);
+      pinta(false,msg+'\n\nCON tu cuenta de Google sí responde (versión '+(j.version||'?')+'). Es decir: la implementación NO es pública y por eso falla en los móviles.\n\nArreglo (2 minutos), en el editor del Apps Script:\nImplementar → Gestionar implementaciones → ✏️ (lápiz)\n· Ejecutar como: Yo\n· Quién tiene acceso: «Cualquier usuario» (NO «Cualquier usuario con cuenta de Google»)\n· Versión: Nueva versión → Implementar.\nLa URL no cambia. Después vuelve a pulsar Probar.');
+    }catch(e2){
+      pinta(false,msg+'\nTampoco responde con la sesión de Google. Revisa que la URL sea la de Implementar → Gestionar implementaciones (termina en /exec) y que esté copiada entera.');
+    }
+  }
 };
 if($('u').value) $('b').click();
 </script>
