@@ -1,6 +1,6 @@
 // Service worker de la app de albaranes: permite instalarla y abrirla sin conexión.
 // Al publicar cambios en la app, sube el número de VERSION para que los móviles se actualicen.
-const VERSION = 'albjmls-v2';
+const VERSION = 'albjmls-v3';
 const BASE = ['./', 'index.html', 'config.js', 'manifest.webmanifest',
   'icons/logo-horizontal.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/favicon.png'];
 
