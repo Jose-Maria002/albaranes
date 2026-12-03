@@ -101,6 +101,7 @@ button.st.on{border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold)}
 
 .barra{display:flex;align-items:center;gap:10px;margin:2px 0 10px}
 .barra .f1{flex:1;color:var(--mut);font-size:13px}
+.seg.docs{margin-bottom:12px;min-height:46px;border-radius:12px}.seg.docs button{font-size:15px;font-weight:650}.seg.docs button:not(.on){color:var(--navy)}
 .seg.peq{min-height:36px}.seg.peq button{padding:6px 12px;font-size:13px}
 
 /* ---------- Lista ---------- */
@@ -268,18 +269,19 @@ main{padding-bottom:calc(90px + var(--safe-b))}
     </div>
   </header>
   <main>
+    <div class="seg docs" id="fDoc" role="tablist"><button data-v="alb" class="on" role="tab">Albaranes</button><button data-v="fac" role="tab">Facturas</button></div>
     <div id="avisos"></div>
     <div id="envios"></div>
     <div class="stats">
       <div class="st total"><div><div class="k">Importe total</div><div class="s" id="sNum">0 albaranes</div></div><div class="v num" id="sTot">0,00 €</div></div>
-      <button class="st" id="sbPd" data-est="pd"><div class="k"><span class="dot pd"></span>Pendientes de factura</div><div class="v num" id="sPd">0</div><div class="s num" id="sPdI">0,00 €</div></button>
-      <button class="st" id="sbOk" data-est="ok"><div class="k"><span class="dot ok"></span>Facturados</div><div class="v num" id="sOk">0</div><div class="s num" id="sOkI">0,00 €</div></button>
+      <button class="st" id="sbPd" data-est="pd"><div class="k"><span class="dot pd"></span><span id="kPd">Pendientes de factura</span></div><div class="v num" id="sPd">0</div><div class="s num" id="sPdI">0,00 €</div></button>
+      <button class="st" id="sbOk" data-est="ok"><div class="k"><span class="dot ok"></span><span id="kOk">Facturados</span></div><div class="v num" id="sOk">0</div><div class="s num" id="sOkI">0,00 €</div></button>
     </div>
 
     <div class="filtros">
       <div class="fl busca"><label for="fTxt">Buscar</label><div style="position:relative"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="fTxt" type="search" placeholder="Nº de albarán, proveedor o factura" enterkeyhint="search"></div></div>
       <div class="fl"><label for="fProv">Proveedor</label><select id="fProv"></select></div>
-      <div class="fl"><label>Estado</label><div class="seg" id="fEst"><button data-v="" class="on">Todos</button><button data-v="pd">Pendientes</button><button data-v="ok">Facturados</button></div></div>
+      <div class="fl"><label>Estado</label><div class="seg" id="fEst"><button data-v="" class="on">Todos</button><button data-v="pd" id="ePd">Pendientes</button><button data-v="ok" id="eOk">Facturados</button></div></div>
       <div class="fila2">
         <div class="chips" id="fPer">
           <button class="chip on" data-r="todo">Todo</button>
@@ -393,6 +395,7 @@ function servidorDe(s){
 var EST = (function(){ try { return JSON.parse(localStorage.getItem(LS) || '{}'); } catch (e) { return {}; } })();
 function guarda(){ try { localStorage.setItem(LS, JSON.stringify(EST)); } catch (e) {} }
 var F = { txt:'', prov:'', est:'', per:'todo', desde:'', hasta:'', vista:'fecha' };
+var DOC = EST.doc === 'fac' ? 'fac' : 'alb';   // 'alb' = albaranes · 'fac' = facturas
 var LIMITE = 300, verTodos = false, cargando = false;
 
 // Enlace: …/#c=ABCDE-23456&s=ID_DEL_SCRIPT   (también vale ?c=…)
@@ -514,8 +517,9 @@ function rango(r){
 }
 function pintaCabecera(){
   var D = EST.data || {};
-  $('hCli').textContent = D.cliente ? 'Albaranes de ' + D.cliente : 'Albaranes';
-  document.title = (D.cliente ? D.cliente + ' · ' : '') + 'Albaranes';
+  var T = DOC === 'fac' ? 'Facturas' : 'Albaranes';
+  $('hCli').textContent = D.cliente ? T + ' de ' + D.cliente : T;
+  document.title = (D.cliente ? D.cliente + ' · ' : '') + T;
   var sub = EST.t ? 'Actualizado: ' + haceCuanto(EST.t) : '';
   if (EST.err) sub = (navigator.onLine ? '⚠ No se pudo actualizar' : 'Sin conexión') + (EST.t ? ' · datos de ' + haceCuanto(EST.t) : '');
   $('hSub').textContent = sub;
@@ -526,17 +530,31 @@ function filtra(xs, sinEstado){
     if (F.prov && a.p !== F.prov) return false;
     if (d && a.f < d) return false;
     if (h && a.f > h) return false;
-    if (!sinEstado && F.est && (F.est === 'ok' ? !a.fa : !!a.fa)) return false;
+    if (!sinEstado && F.est && (F.est === 'ok' ? !hecho(a) : hecho(a))) return false;
     if (t && sinAcentos(a.n + ' ' + a.p + ' ' + (a.fa || '')).indexOf(t) < 0) return false;
     return true;
   });
 }
+// Albarán: «hecho» = ya facturado. Factura: «hecho» = tiene albaranes relacionados.
+function hecho(a){ return DOC === 'fac' ? (a.nal || 0) > 0 : !!a.fa; }
 function suma(xs){ return xs.reduce(function(s, a){ return s + (Number(a.t) || 0); }, 0); }
 
 function pinta(){
   pintaCabecera();
   var D = EST.data; if (!D) return;
-  var albs = (D.albs || []).slice().sort(function(a, b){ return b.f.localeCompare(a.f) || a.p.localeCompare(b.p, 'es') || String(b.n).localeCompare(String(a.n)); });
+  var esF = DOC === 'fac', S1 = esF ? 'factura' : 'albarán', SN = esF ? 'facturas' : 'albaranes';
+  [].forEach.call($('fDoc').children, function(x){ x.classList.toggle('on', x.dataset.v === DOC); });
+  $('kPd').textContent = esF ? 'Sin albaranes' : 'Pendientes de factura';
+  $('kOk').textContent = esF ? 'Con albaranes' : 'Facturados';
+  $('ePd').textContent = esF ? 'Sin albaranes' : 'Pendientes';
+  $('eOk').textContent = esF ? 'Con albaranes' : 'Facturados';
+  $('fTxt').placeholder = esF ? 'Nº de factura o proveedor' : 'Nº de albarán, proveedor o factura';
+  if (esF && !D.facs) {
+    $('sTot').textContent = eur(0); $('sNum').textContent = '';
+    $('lista').innerHTML = '<div class="grupo vacio">Tu gestor todavía no ha activado la consulta de facturas.<br>Pulsa ↻ para comprobarlo más tarde.</div>';
+    return;
+  }
+  var albs = ((esF ? D.facs : D.albs) || []).slice().sort(function(a, b){ return b.f.localeCompare(a.f) || a.p.localeCompare(b.p, 'es') || String(b.n).localeCompare(String(a.n)); });
 
   // Proveedores (con recuento)
   var cnt = {}; albs.forEach(function(a){ cnt[a.p] = (cnt[a.p] || 0) + 1; });
@@ -544,11 +562,11 @@ function pinta(){
   if (F.prov && !cnt[F.prov]) F.prov = '';
   $('fProv').innerHTML = '<option value="">Todos los proveedores (' + ps.length + ')</option>' + ps.map(function(p){ return '<option value="' + esc(p) + '"' + (p === F.prov ? ' selected' : '') + '>' + esc(p) + ' (' + cnt[p] + ')</option>'; }).join('');
 
-  // Totales: sobre lo filtrado sin tener en cuenta el estado, para que siempre se vean pendientes y facturados
-  var base = filtra(albs, true), pd = base.filter(function(a){ return !a.fa; }), ok = base.filter(function(a){ return !!a.fa; });
+  // Totales: sobre lo filtrado sin tener en cuenta el estado, para que siempre se vean los dos grupos
+  var base = filtra(albs, true), pd = base.filter(function(a){ return !hecho(a); }), ok = base.filter(hecho);
   var xs = filtra(albs, false);
   $('sTot').textContent = eur(suma(xs));
-  $('sNum').textContent = xs.length + (xs.length === 1 ? ' albarán' : ' albaranes') + (F.est ? (F.est === 'pd' ? ' pendientes' : ' facturados') : '');
+  $('sNum').textContent = xs.length + ' ' + (xs.length === 1 ? S1 : SN) + (F.est ? ' ' + (F.est === 'pd' ? (esF ? 'sin albaranes' : 'pendientes') : (esF ? 'con albaranes' : 'facturados')) : '');
   $('sPd').textContent = pd.length; $('sPdI').textContent = eur(suma(pd));
   $('sOk').textContent = ok.length; $('sOkI').textContent = eur(suma(ok));
   $('sbPd').classList.toggle('on', F.est === 'pd'); $('sbOk').classList.toggle('on', F.est === 'ok');
@@ -556,10 +574,10 @@ function pinta(){
   var hayFiltro = F.txt || F.prov || F.est || F.per !== 'todo';
   $('bLimpia').classList.toggle('hidden', !hayFiltro);
   var r = rango(F.per);
-  $('bInfo').textContent = (F.per !== 'todo' && (r[0] || r[1]) ? (r[0] ? fec(r[0]) : '…') + ' – ' + (r[1] ? fec(r[1]) : '…') : (albs.length + ' albaranes en total'));
+  $('bInfo').textContent = (F.per !== 'todo' && (r[0] || r[1]) ? (r[0] ? fec(r[0]) : '…') + ' – ' + (r[1] ? fec(r[1]) : '…') : (albs.length + ' ' + SN + ' en total'));
 
   if (!xs.length) {
-    $('lista').innerHTML = '<div class="grupo vacio">' + (albs.length ? 'No hay albaranes con estos filtros.' : 'Todavía no hay albaranes.') + '</div>';
+    $('lista').innerHTML = '<div class="grupo vacio">' + (albs.length ? 'No hay ' + SN + ' con estos filtros.' : 'Todavía no hay ' + SN + '.') + '</div>';
     return;
   }
   var porProv = F.vista === 'prov';
@@ -571,12 +589,21 @@ function pinta(){
   var html = orden.filter(function(k){ return g[k].vis.length; }).map(function(k){
     var tit = porProv ? k : (/^\d{4}-\d{2}$/.test(k) ? MES[+k.slice(5) - 1] + ' ' + k.slice(0, 4) : 'Sin fecha');
     var n = g[k].xs.length;
-    return '<div class="grupo' + (porProv ? ' porprov' : '') + '"><div class="gh"><b>' + esc(tit) + '</b><span class="c">' + n + (n === 1 ? ' albarán' : ' albaranes') + '</span><span class="t num">' + eur(suma(g[k].xs)) + '</span></div>' +
-      '<div class="cab"><span>Fecha</span><span class="x-prov">Proveedor</span><span>Nº albarán</span><span>Factura</span><span class="r">Importe</span><span class="r">PDF</span></div>' +
-      g[k].vis.map(fila).join('') + '</div>';
+    return '<div class="grupo' + (porProv ? ' porprov' : '') + '"><div class="gh"><b>' + esc(tit) + '</b><span class="c">' + n + ' ' + (n === 1 ? S1 : SN) + '</span><span class="t num">' + eur(suma(g[k].xs)) + '</span></div>' +
+      '<div class="cab"><span>Fecha</span><span class="x-prov">Proveedor</span><span>' + (esF ? 'Nº factura' : 'Nº albarán') + '</span><span>' + (esF ? 'Albaranes' : 'Factura') + '</span><span class="r">Importe</span><span class="r">PDF</span></div>' +
+      g[k].vis.map(esF ? filaFac : fila).join('') + '</div>';
   }).join('');
-  if (!verTodos && xs.length > LIMITE) html += '<button class="mas" onclick="verTodos=true;pinta()">Ver los ' + (xs.length - LIMITE) + ' albaranes restantes</button>';
+  if (!verTodos && xs.length > LIMITE) html += '<button class="mas" onclick="verTodos=true;pinta()">Ver ' + (esF ? 'las ' : 'los ') + (xs.length - LIMITE) + ' ' + SN + ' restantes</button>';
   $('lista').innerHTML = html;
+}
+var ICO_PDF = '<span class="pdfb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>Ver PDF</span>';
+function filaFac(a){
+  var est = a.nal ? '<span class="tag ok">' + a.nal + (a.nal === 1 ? ' albarán' : ' albaranes') + '</span>' : '<span class="tag pd">Sin albaranes</span>';
+  var pdf = a.pdf ? ICO_PDF : '<span class="nopdf">Sin PDF</span>';
+  var tag = a.pdf ? 'button' : 'div';
+  return '<' + tag + ' class="al' + (a.pdf ? ' conpdf' : '') + '"' + (a.pdf ? ' data-id="' + esc(a.id) + '" aria-label="Ver PDF de la factura ' + esc(a.n || 's/n') + '"' : '') + '>' +
+    '<span class="fe num">' + fec(a.f) + '</span><span class="pr x-prov">' + esc(a.p) + '</span><span class="nu num">Nº ' + esc(a.n || 's/n') + '</span>' +
+    '<span class="es">' + est + '</span><span class="im num' + (a.t < 0 ? ' neg' : '') + '">' + eur(a.t) + '</span><span class="pd r">' + pdf + '</span></' + tag + '>';
 }
 function fila(a){
   var est = a.fa ? '<span class="tag ok">✓ Factura ' + esc(a.fa) + '</span>' : '<span class="tag pd">Pendiente de factura</span>';
@@ -588,6 +615,13 @@ function fila(a){
 }
 
 /* ======================= Eventos de filtros ======================= */
+$('fDoc').addEventListener('click', function(e){
+  var b = e.target.closest('button'); if (!b || b.dataset.v === DOC) return;
+  DOC = b.dataset.v; EST.doc = DOC; guarda();
+  F.prov = ''; F.est = ''; F.txt = ''; $('fTxt').value = ''; verTodos = false;
+  [].forEach.call($('fEst').children, function(x){ x.classList.toggle('on', x.dataset.v === ''); });
+  pinta(); window.scrollTo(0, 0);
+});
 $('fTxt').addEventListener('input', function(){ F.txt = this.value; verTodos = false; pinta(); });
 $('fProv').addEventListener('change', function(){ F.prov = this.value; verTodos = false; pinta(); });
 $('fEst').addEventListener('click', function(e){ var b = e.target.closest('button'); if (!b) return; ponEstado(b.dataset.v); });
@@ -663,13 +697,15 @@ function cargaPdfjs(){
   });
 }
 function b64aBytes(b64){ var bin = atob(b64), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
-function nombrePdf(a){ return ('Albaran ' + (a.n || 'sn') + ' ' + a.p + ' ' + a.f).replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, '_').slice(0, 120) + '.pdf'; }
+function nombrePdf(a){ return ((a.esFac ? 'Factura ' : 'Albaran ') + (a.n || 'sn') + ' ' + a.p + ' ' + a.f).replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, '_').slice(0, 120) + '.pdf'; }
 
 function abrePdf(id){
-  var a = (EST.data.albs || []).filter(function(x){ return x.id === id; })[0]; if (!a) return;
+  var a = (EST.data.albs || []).filter(function(x){ return x.id === id; })[0];
+  if (!a) { a = (EST.data.facs || []).filter(function(x){ return x.id === id; })[0]; if (a) a = Object.assign({ esFac:true }, a); }
+  if (!a) return;
   var tk = ++V.token;
   V.blob = null; V.doc = null; V.zoom = 1; V.nombre = nombrePdf(a);
-  $('vT1').textContent = 'Albarán ' + (a.n || 's/n') + ' · ' + eur(a.t);
+  $('vT1').textContent = (a.esFac ? 'Factura ' : 'Albarán ') + (a.n || 's/n') + ' · ' + eur(a.t);
   $('vT2').textContent = a.p + ' · ' + fec(a.f);
   $('vpag').innerHTML = '<div class="vmsg"><div class="spin"></div>Abriendo el PDF…</div>';
   $('vCompartir').classList.add('hidden');
