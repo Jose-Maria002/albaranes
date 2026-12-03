@@ -208,6 +208,25 @@ main{padding-bottom:calc(90px + var(--safe-b))}
 .env-ok{text-align:center;padding:30px 16px}
 .env-ok .big{font-size:46px}
 
+/* ---------- Escáner de documentos ---------- */
+.env-btns{grid-template-columns:1fr 1fr}
+.env-btns .scan{grid-column:1/-1;background:var(--navy);color:#fff;border:0;flex-direction:row;gap:12px;padding:16px}
+.env-btns .scan span{font-size:28px}
+.env-btns .scan small{display:block;font-weight:400;font-size:12px;color:#AEB9CA}
+#scan{position:fixed;inset:0;z-index:70;background:#0B1424;display:flex;flex-direction:column;color:#fff;touch-action:none}
+.sc-top{display:flex;align-items:center;gap:10px;padding:calc(10px + var(--safe-t)) 12px 10px}
+.sc-top .f1{flex:1;font-weight:650}
+.sc-area{flex:1;position:relative;overflow:hidden}
+.sc-area canvas{position:absolute;left:0;top:0}
+.sc-area svg{position:absolute;left:0;top:0;overflow:visible}
+.sc-h{fill:rgba(201,162,74,.25);stroke:#C9A24A;stroke-width:3}
+.sc-bot{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:10px 12px calc(12px + var(--safe-b));max-width:560px;width:100%;margin:0 auto}
+.sc-bot .ok{grid-column:1/-1;font-size:16px;padding:13px}
+.sc-bot button{border:1px solid rgba(255,255,255,.2);background:transparent;color:#fff;border-radius:10px;padding:10px 12px;font-size:14px}
+.sc-bot .ok{background:var(--gold);color:var(--navy);border-color:var(--gold);font-weight:700;padding:10px 18px}
+.sc-bot .on{background:rgba(255,255,255,.14)}
+.sc-msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;background:rgba(11,20,36,.85);font-size:15px}
+
 /* ---------- Instalar en iPhone ---------- */
 .hoja{position:fixed;inset:0;background:rgba(15,30,51,.55);z-index:60;display:flex;align-items:flex-end;justify-content:center}
 .hoja>div{background:#fff;border-radius:18px 18px 0 0;padding:22px 20px calc(22px + var(--safe-b));width:min(520px,100%)}
@@ -296,18 +315,31 @@ main{padding-bottom:calc(90px + var(--safe-b))}
     <div class="env-cuerpo" id="eForm">
       <div class="fl"><label>¿Qué envías?</label><div class="seg" id="eTipo"><button data-v="albaran" class="on">Albarán</button><button data-v="factura">Factura</button></div></div>
       <div class="env-btns">
+        <label class="scan"><span>📄</span><div>Escanear documento<small>Endereza la hoja y la deja nítida, como un escáner</small></div><input type="file" id="eScan" accept="image/*" capture="environment" hidden></label>
         <label><span>📷</span>Hacer foto<input type="file" id="eCam" accept="image/*" capture="environment" hidden></label>
         <label><span>🗂️</span>Fotos o PDF<input type="file" id="eArch" accept="image/*,application/pdf" multiple hidden></label>
       </div>
       <div class="thumbs" id="eThumbs"></div>
       <div class="fl"><label for="eProv">Proveedor (opcional)</label><input id="eProv" list="eProvs" autocomplete="off" placeholder="¿De quién es?"><datalist id="eProvs"></datalist></div>
       <div class="fl"><label for="eNota">Nota para tu gestor (opcional)</label><textarea id="eNota" maxlength="500" placeholder="Ej.: falta la segunda hoja, es del mes pasado…"></textarea></div>
-      <div class="env-info">Si el documento tiene varias hojas, haz una foto de cada una. Tu gestor lo revisará antes de que aparezca en tu lista.</div>
+      <div class="env-info">Si el documento tiene varias hojas, escanéalas una tras otra: se enviarán juntas en un solo PDF. Tu gestor lo revisará antes de que aparezca en tu lista.</div>
       <div class="env-err" id="eErr" role="alert"></div>
       <button class="btn-main" id="eEnviar" disabled>Enviar</button>
       <div class="barra-prog hidden" id="eProg"><div></div></div>
     </div>
     <div class="env-ok hidden" id="eOk"><div class="big">✅</div><h3 style="font:600 20px Georgia,serif;margin:8px 0">Enviado</h3><p style="color:var(--mut);margin:0 0 18px">Tu gestor ha recibido un aviso. Lo verás en «Documentos enviados» y, cuando lo revise, en tu lista.</p><button class="btn-main" id="eOtro">Enviar otro</button><button class="mas" id="eFin" style="margin-top:10px">Cerrar</button></div>
+  </div>
+</section>
+
+<!-- Escáner -->
+<section id="scan" class="hidden" role="dialog" aria-modal="true" aria-label="Escanear documento">
+  <div class="sc-top"><button class="ib" id="scCancel" aria-label="Cancelar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button><div class="f1" id="scTit">Ajusta las esquinas al papel</div></div>
+  <div class="sc-area" id="scArea"><canvas id="scCv"></canvas><svg id="scSvg"></svg><div class="sc-msg hidden" id="scMsg"><div class="spin"></div><span>Enderezando…</span></div></div>
+  <div class="sc-bot">
+    <button id="scRepite">↺ Repetir</button>
+    <button id="scGira">⟳ Girar</button>
+    <button id="scModo">B/N</button>
+    <button class="ok" id="scUsar">✓ Usar página</button>
   </div>
 </section>
 
@@ -739,6 +771,7 @@ function pintaEnvios(){
 function abreEnvio(){
   if (!EST.c) return;
   ENV.items.forEach(function(it){ if (it.url) URL.revokeObjectURL(it.url); });
+  (ENV.pags || []).forEach(function(p){ URL.revokeObjectURL(p.url); }); ENV.pags = [];
   ENV.items = []; $('eProv').value = ''; $('eNota').value = ''; $('eErr').textContent = '';
   $('eForm').classList.remove('hidden'); $('eOk').classList.add('hidden'); $('eProg').classList.add('hidden');
   var ps = {}; ((EST.data && EST.data.albs) || []).forEach(function(a){ if (a.p && a.p !== 'Sin proveedor') ps[a.p] = 1; });
@@ -797,25 +830,31 @@ function anadeArchivos(files){
 }
 function tam(n){ return n > 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
 function pintaThumbs(){
-  $('eThumbs').innerHTML = ENV.items.map(function(it, i){
+  var pags = ENV.pags || [];
+  $('eThumbs').innerHTML = pags.map(function(p, i){
+    return '<div class="th"><img src="' + p.url + '" alt=""><button class="x" data-p="' + i + '" aria-label="Quitar">✕</button><span class="nu">Pág. ' + (i + 1) + '</span></div>';
+  }).join('') + ENV.items.map(function(it, i){
     return '<div class="th">' + (it.url ? '<img src="' + it.url + '" alt="">' : '<span class="pdfic">' + (it.tipo === 'application/pdf' ? '📄' : '🖼️') + '</span><span class="nm">' + esc(it.file.name) + '</span>') +
-      '<button class="x" data-i="' + i + '" aria-label="Quitar">✕</button><span class="nu">' + (i + 1) + ' · ' + tam(it.file.size) + '</span></div>';
+      '<button class="x" data-i="' + i + '" aria-label="Quitar">✕</button><span class="nu">' + (pags.length + i + 1) + ' · ' + tam(it.file.size) + '</span></div>';
   }).join('');
-  var total = ENV.items.reduce(function(s, it){ return s + it.file.size; }, 0);
-  $('eEnviar').disabled = !ENV.items.length || total > MAX_TOTAL;
-  $('eEnviar').textContent = ENV.items.length ? 'Enviar ' + (ENV.tipo === 'factura' ? 'factura' : 'albarán') + ' (' + ENV.items.length + (ENV.items.length === 1 ? ' archivo' : ' archivos') + ')' : 'Añade una foto o un PDF';
-  if (total > MAX_TOTAL) $('eErr').textContent = 'Demasiado grande (' + tam(total) + '). Máximo 11 MB por envío: quita algún archivo.';
+  var lbl = document.querySelector('.env-btns .scan div'); if (lbl) lbl.firstChild.textContent = pags.length ? 'Escanear otra página' : 'Escanear documento';
+  var total = ENV.items.reduce(function(s, it){ return s + it.file.size; }, 0) + pags.reduce(function(s, p){ return s + p.blob.size; }, 0);
+  var n = ENV.items.length + (pags.length ? 1 : 0);
+  $('eEnviar').disabled = !n || total > MAX_TOTAL;
+  $('eEnviar').textContent = n ? 'Enviar ' + (ENV.tipo === 'factura' ? 'factura' : 'albarán') + (pags.length ? ' (' + pags.length + (pags.length === 1 ? ' página' : ' páginas') + (ENV.items.length ? ' + ' + ENV.items.length + ' archivo' + (ENV.items.length > 1 ? 's' : '') : '') + ')' : ' (' + n + (n === 1 ? ' archivo' : ' archivos') + ')') : 'Escanea o añade un documento';
+  if (total > MAX_TOTAL) $('eErr').textContent = 'Demasiado grande (' + tam(total) + '). Máximo 11 MB por envío: quita alguna página.';
 }
-$('eThumbs').addEventListener('click', function(e){ var b = e.target.closest('.x'); if (!b) return; var it = ENV.items.splice(+b.dataset.i, 1)[0]; if (it && it.url) URL.revokeObjectURL(it.url); $('eErr').textContent = ''; pintaThumbs(); });
+$('eThumbs').addEventListener('click', function(e){ var b = e.target.closest('.x'); if (!b) return; if (b.dataset.p != null) { var pg = ENV.pags.splice(+b.dataset.p, 1)[0]; if (pg) URL.revokeObjectURL(pg.url); $('eErr').textContent = ''; pintaThumbs(); return; } var it = ENV.items.splice(+b.dataset.i, 1)[0]; if (it && it.url) URL.revokeObjectURL(it.url); $('eErr').textContent = ''; pintaThumbs(); });
 $('eTipo').addEventListener('click', pintaThumbs);
 function aB64(file){ return new Promise(function(res, rej){ var r = new FileReader(); r.onload = function(){ res(String(r.result).split(',')[1] || ''); }; r.onerror = function(){ rej(new Error('No se pudo leer ' + file.name)); }; r.readAsDataURL(file); }); }
 
 $('eEnviar').onclick = function(){
-  if (!ENV.items.length || ENV.enviando) return;
+  if ((!ENV.items.length && !ENV.pags.length) || ENV.enviando) return;
   if (!navigator.onLine) { $('eErr').textContent = 'Sin conexión a Internet. Inténtalo cuando tengas cobertura.'; return; }
   ENV.enviando = true; $('eEnviar').disabled = true; $('eEnviar').textContent = 'Preparando…'; $('eErr').textContent = '';
   $('eProg').classList.remove('hidden'); $('eProg').firstChild.style.width = '3%';
-  Promise.all(ENV.items.map(function(it){ return aB64(it.file).then(function(b){ return { nombre: it.file.name || 'documento', tipo: it.tipo, b64: b }; }); }))
+  (ENV.pags.length ? pdfDePaginas(ENV.pags).then(function(f){ return [{ file:f, tipo:'application/pdf' }]; }) : Promise.resolve([]))
+  .then(function(escaneo){ return Promise.all(escaneo.concat(ENV.items).map(function(it){ return aB64(it.file).then(function(b){ return { nombre: it.file.name || 'documento', tipo: it.tipo, b64: b }; }); })); })
   .then(function(archivos){
     var cuerpo = JSON.stringify({ accion:'portalSubir', cod:EST.c, tipo:ENV.tipo, proveedor:$('eProv').value.trim(), nota:$('eNota').value.trim(), archivos:archivos });
     $('eEnviar').textContent = 'Enviando…';
@@ -835,6 +874,157 @@ $('eEnviar').onclick = function(){
   }).catch(function(err){ $('eErr').textContent = err.message || String(err); $('eProg').classList.add('hidden'); })
   .then(function(){ ENV.enviando = false; pintaThumbs(); });
 };
+
+/* ======================= Escáner de documentos (en la propia app) ======================= */
+// Foto → detección del papel → esquinas ajustables → enderezado → «documento» en B/N → PDF de varias páginas
+var SC = { img:null, src:null, pts:null, rot:0, modo:'doc', esc:1, ox:0, oy:0, drag:-1 };
+ENV.pags = [];
+$('eScan').addEventListener('change', function(){ var f = this.files[0]; this.value = ''; if (f) abreScan(f); });
+function abreScan(file){
+  var url = URL.createObjectURL(file), im = new Image();
+  im.onload = function(){
+    // Imagen de trabajo: máx. 3000 px
+    var k = Math.min(1, 3000 / Math.max(im.naturalWidth, im.naturalHeight));
+    var c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
+    c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+    SC.src = c; SC.rot = 0; SC.pts = detectaPapel(c);
+    $('scan').classList.remove('hidden'); $('scMsg').classList.add('hidden');
+    $('scModo').textContent = SC.modo === 'doc' ? 'B/N' : 'Color'; $('scModo').classList.toggle('on', SC.modo === 'doc');
+    $('scTit').textContent = 'Página ' + (ENV.pags.length + 1) + ' · ajusta las esquinas';
+    setTimeout(dibujaScan, 30);
+  };
+  im.onerror = function(){ URL.revokeObjectURL(url); $('eErr').textContent = 'No se pudo leer la foto. Prueba con «Hacer foto».'; };
+  im.src = url;
+}
+// Busca el papel: la mancha clara más grande (umbral de Otsu) y sus 4 extremos
+function detectaPapel(c){
+  var W = 320, k = W / c.width, H = Math.max(1, Math.round(c.height * k));
+  var t = document.createElement('canvas'); t.width = W; t.height = H; var x = t.getContext('2d'); x.drawImage(c, 0, 0, W, H);
+  var d = x.getImageData(0, 0, W, H).data, n = W * H, L = new Uint8Array(n), hist = new Array(256).fill(0), i;
+  for (i = 0; i < n; i++) { L[i] = (d[i*4] * 0.299 + d[i*4+1] * 0.587 + d[i*4+2] * 0.114) | 0; hist[L[i]]++; }
+  var sum = 0, sB = 0, wB = 0, best = 0, th = 128; for (i = 0; i < 256; i++) sum += i * hist[i];
+  for (i = 0; i < 256; i++) { wB += hist[i]; if (!wB) continue; var wF = n - wB; if (!wF) break; sB += i * hist[i]; var mB = sB / wB, mF = (sum - sB) / wF, v = wB * wF * (mB - mF) * (mB - mF); if (v > best) { best = v; th = i; } }
+  var lab = new Int32Array(n), mejor = null, area = 0, q = new Int32Array(n);
+  for (i = 0; i < n; i++) {
+    if (L[i] <= th || lab[i]) continue;
+    var h = 0, tl = 0, cnt = 0, a = [i, i, i, i], s = [1e9, -1e9, -1e9, 1e9]; q[tl++] = i; lab[i] = 1;
+    while (h < tl) {
+      var p = q[h++], px = p % W, py = (p / W) | 0; cnt++;
+      if (px + py < s[0]) { s[0] = px + py; a[0] = p; } if (px - py > s[1]) { s[1] = px - py; a[1] = p; }
+      if (px + py > s[2]) { s[2] = px + py; a[2] = p; } if (px - py < s[3]) { s[3] = px - py; a[3] = p; }
+      var vec = [p - 1, p + 1, p - W, p + W];
+      for (var j = 0; j < 4; j++) { var r = vec[j]; if (r < 0 || r >= n || lab[r] || L[r] <= th) continue; if ((j === 0 && px === 0) || (j === 1 && px === W - 1)) continue; lab[r] = 1; q[tl++] = r; }
+    }
+    if (cnt > area) { area = cnt; mejor = a; }
+  }
+  var def = [[.06, .06], [.94, .06], [.94, .94], [.06, .94]].map(function(v){ return [v[0] * c.width, v[1] * c.height]; });
+  if (!mejor || area < n * 0.12 || area > n * 0.985) return def;
+  return mejor.map(function(p){ return [(p % W + .5) / k, (((p / W) | 0) + .5) / k]; });
+}
+function dibujaScan(){
+  var ar = $('scArea'), cv = $('scCv'), W = ar.clientWidth, H = ar.clientHeight, s = SC.src; if (!s) return;
+  SC.esc = Math.min((W - 24) / s.width, (H - 24) / s.height); SC.ox = (W - s.width * SC.esc) / 2; SC.oy = (H - s.height * SC.esc) / 2;
+  var dpr = Math.min(2, window.devicePixelRatio || 1);
+  cv.width = Math.round(s.width * SC.esc * dpr); cv.height = Math.round(s.height * SC.esc * dpr);
+  cv.style.width = s.width * SC.esc + 'px'; cv.style.height = s.height * SC.esc + 'px'; cv.style.left = SC.ox + 'px'; cv.style.top = SC.oy + 'px';
+  cv.getContext('2d').drawImage(s, 0, 0, cv.width, cv.height);
+  var svg = $('scSvg'); svg.setAttribute('width', W); svg.setAttribute('height', H);
+  var P = SC.pts.map(function(p){ return [SC.ox + p[0] * SC.esc, SC.oy + p[1] * SC.esc]; });
+  svg.innerHTML = '<polygon points="' + P.map(function(p){ return p.join(','); }).join(' ') + '" fill="rgba(201,162,74,.12)" stroke="#C9A24A" stroke-width="2.5"/>' +
+    P.map(function(p, i){ return '<circle class="sc-h" data-i="' + i + '" cx="' + p[0] + '" cy="' + p[1] + '" r="16"/>'; }).join('');
+}
+(function(){
+  var svg = $('scSvg');
+  function pos(e){ var r = svg.getBoundingClientRect(); return [(e.clientX - r.left - SC.ox) / SC.esc, (e.clientY - r.top - SC.oy) / SC.esc]; }
+  svg.addEventListener('pointerdown', function(e){
+    var p = pos(e), best = -1, dm = 1e9;
+    SC.pts.forEach(function(q, i){ var dd = Math.hypot((q[0] - p[0]) * SC.esc, (q[1] - p[1]) * SC.esc); if (dd < dm) { dm = dd; best = i; } });
+    if (dm < 60) { SC.drag = best; svg.setPointerCapture(e.pointerId); e.preventDefault(); }
+  });
+  svg.addEventListener('pointermove', function(e){
+    if (SC.drag < 0) return; var p = pos(e), s = SC.src;
+    SC.pts[SC.drag] = [Math.max(0, Math.min(s.width, p[0])), Math.max(0, Math.min(s.height, p[1]))]; dibujaScan();
+  });
+  ['pointerup', 'pointercancel'].forEach(function(t){ svg.addEventListener(t, function(){ SC.drag = -1; }); });
+})();
+window.addEventListener('resize', function(){ if (!$('scan').classList.contains('hidden')) dibujaScan(); });
+$('scCancel').onclick = function(){ $('scan').classList.add('hidden'); SC.src = null; };
+$('scRepite').onclick = function(){ $('scan').classList.add('hidden'); SC.src = null; $('eScan').click(); };
+$('scGira').onclick = function(){ SC.rot = (SC.rot + 90) % 360; $('scGira').textContent = '⟳ Girar' + (SC.rot ? ' (' + SC.rot + '°)' : ''); };
+$('scModo').onclick = function(){ SC.modo = SC.modo === 'doc' ? 'color' : 'doc'; this.textContent = SC.modo === 'doc' ? 'B/N' : 'Color'; this.classList.toggle('on', SC.modo === 'doc'); };
+$('scUsar').onclick = function(){
+  $('scMsg').classList.remove('hidden');
+  setTimeout(function(){
+    try {
+      var out = endereza(SC.src, SC.pts, SC.modo, SC.rot);
+      out.toBlob(function(b){
+        ENV.pags.push({ blob:b, url:URL.createObjectURL(b), w:out.width, h:out.height });
+        $('scan').classList.add('hidden'); SC.src = null; $('scGira').textContent = '⟳ Girar'; pintaThumbs();
+      }, 'image/jpeg', 0.8);
+    } catch (e) { $('scMsg').classList.add('hidden'); alert('No se pudo procesar la foto: ' + e.message); }
+  }, 30);
+};
+// Homografía rectángulo destino → cuadrilátero origen
+function homografia(w, h, q){
+  var src = [[0,0],[w,0],[w,h],[0,h]], A = [], B = [];
+  for (var i = 0; i < 4; i++) { var x = src[i][0], y = src[i][1], u = q[i][0], v = q[i][1];
+    A.push([x, y, 1, 0, 0, 0, -u*x, -u*y]); B.push(u); A.push([0, 0, 0, x, y, 1, -v*x, -v*y]); B.push(v); }
+  for (var c = 0; c < 8; c++) { var m = c; for (var r = c + 1; r < 8; r++) if (Math.abs(A[r][c]) > Math.abs(A[m][c])) m = r;
+    var t = A[c]; A[c] = A[m]; A[m] = t; t = B[c]; B[c] = B[m]; B[m] = t;
+    for (r = 0; r < 8; r++) { if (r === c) continue; var f = A[r][c] / A[c][c]; for (var k = c; k < 8; k++) A[r][k] -= f * A[c][k]; B[r] -= f * B[c]; } }
+  return B.map(function(b, i){ return b / A[i][i]; });
+}
+function endereza(src, q, modo, rot){
+  var d = function(a, b){ return Math.hypot(a[0] - b[0], a[1] - b[1]); };
+  var w = Math.max(d(q[0], q[1]), d(q[3], q[2])), h = Math.max(d(q[0], q[3]), d(q[1], q[2]));
+  var k = Math.min(1, 2000 / Math.max(w, h)); w = Math.max(50, Math.round(w * k)); h = Math.max(50, Math.round(h * k));
+  var H = homografia(w, h, q), sd = src.getContext('2d').getImageData(0, 0, src.width, src.height).data, SW = src.width, SH = src.height;
+  var o = document.createElement('canvas'); o.width = w; o.height = h; var ox = o.getContext('2d'), od = ox.createImageData(w, h), D = od.data;
+  for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
+    var z = H[6] * x + H[7] * y + 1, u = (H[0] * x + H[1] * y + H[2]) / z, v = (H[3] * x + H[4] * y + H[5]) / z;
+    var x0 = Math.max(0, Math.min(SW - 2, u | 0)), y0 = Math.max(0, Math.min(SH - 2, v | 0)), fx = Math.max(0, Math.min(1, u - x0)), fy = Math.max(0, Math.min(1, v - y0));
+    var i00 = (y0 * SW + x0) * 4, i10 = i00 + 4, i01 = i00 + SW * 4, i11 = i01 + 4, di = (y * w + x) * 4;
+    for (var ch = 0; ch < 3; ch++) D[di + ch] = (sd[i00 + ch] * (1 - fx) + sd[i10 + ch] * fx) * (1 - fy) + (sd[i01 + ch] * (1 - fx) + sd[i11 + ch] * fx) * fy;
+    D[di + 3] = 255;
+  }
+  ox.putImageData(od, 0, 0);
+  if (modo === 'doc') documento(o);
+  if (!rot) return o;
+  var r = document.createElement('canvas'), sw = rot % 180 !== 0; r.width = sw ? h : w; r.height = sw ? w : h;
+  var rx = r.getContext('2d'); rx.translate(r.width / 2, r.height / 2); rx.rotate(rot * Math.PI / 180); rx.drawImage(o, -w / 2, -h / 2); return r;
+}
+// Efecto «documento»: quita sombras (divide por el fondo difuminado) y sube el contraste
+function documento(c){
+  var w = c.width, h = c.height, x = c.getContext('2d'), im = x.getImageData(0, 0, w, h), d = im.data;
+  var bw = Math.max(8, Math.round(w / 24)), bh = Math.max(8, Math.round(h / 24));
+  var b = document.createElement('canvas'); b.width = bw; b.height = bh; var bx = b.getContext('2d'); bx.filter = 'blur(2px)'; bx.drawImage(c, 0, 0, bw, bh);
+  var B = document.createElement('canvas'); B.width = w; B.height = h; var Bx = B.getContext('2d'); Bx.imageSmoothingQuality = 'high'; Bx.drawImage(b, 0, 0, w, h);
+  var bd = Bx.getImageData(0, 0, w, h).data;
+  for (var i = 0; i < d.length; i += 4) {
+    var g = d[i] * 0.299 + d[i+1] * 0.587 + d[i+2] * 0.114, f = bd[i] * 0.299 + bd[i+1] * 0.587 + bd[i+2] * 0.114 + 1;
+    var v = Math.min(255, g / f * 255); v = (v - 70) * 1.45; v = v < 0 ? 0 : v > 255 ? 255 : v;
+    d[i] = d[i+1] = d[i+2] = v;
+  }
+  x.putImageData(im, 0, 0);
+}
+// Junta las páginas escaneadas en un único PDF
+function cargaJsPdf(){
+  if (window.jspdf) return Promise.resolve(window.jspdf);
+  return new Promise(function(res, rej){ var s = document.createElement('script'); s.src = 'lib/jspdf.umd.min.js'; s.onload = function(){ res(window.jspdf); }; s.onerror = function(){ rej(new Error('No se pudo preparar el PDF (¿sin conexión?)')); }; document.head.appendChild(s); });
+}
+function pdfDePaginas(pags){
+  return cargaJsPdf().then(function(m){
+    var doc = null;
+    return pags.reduce(function(pr, p){ return pr.then(function(){ return aB64(p.blob).then(function(b64){
+      var land = p.w > p.h, W = land ? 297 : 210, H = land ? 210 : 297, k = Math.min(W / p.w, H / p.h), iw = p.w * k, ih = p.h * k;
+      if (!doc) doc = new m.jsPDF({ orientation: land ? 'l' : 'p', unit:'mm', format:'a4', compress:true }); else doc.addPage('a4', land ? 'l' : 'p');
+      doc.addImage('data:image/jpeg;base64,' + b64, 'JPEG', (W - iw) / 2, (H - ih) / 2, iw, ih, undefined, 'FAST');
+    }); }); }, Promise.resolve()).then(function(){
+      var d = new Date(), n = 'Escaneo_' + iso(d) + '_' + String(d.getHours()).padStart(2,'0') + String(d.getMinutes()).padStart(2,'0') + '.pdf';
+      return new File([doc.output('blob')], n, { type:'application/pdf' });
+    });
+  });
+}
 
 arranca();
 </script>
