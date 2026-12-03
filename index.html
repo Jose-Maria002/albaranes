@@ -819,15 +819,14 @@ $('eEnviar').onclick = function(){
   .then(function(archivos){
     var cuerpo = JSON.stringify({ accion:'portalSubir', cod:EST.c, tipo:ENV.tipo, proveedor:$('eProv').value.trim(), nota:$('eNota').value.trim(), archivos:archivos });
     $('eEnviar').textContent = 'Enviando…';
-    return new Promise(function(res, rej){
-      // POST «simple» (text/plain): sin cookies de Google, igual que las consultas
-      var x = new XMLHttpRequest(); x.open('POST', servidor()); x.setRequestHeader('Content-Type', 'text/plain;charset=utf-8'); x.timeout = 180000;
-      x.upload.onprogress = function(e){ if (e.lengthComputable) $('eProg').firstChild.style.width = Math.max(3, Math.round(e.loaded / e.total * 92)) + '%'; };
-      x.onload = function(){ try { res(JSON.parse(x.responseText)); } catch (e) { rej(new Error('Respuesta no válida del servidor. Inténtalo de nuevo.')); } };
-      x.onerror = function(){ rej(new Error('No se pudo enviar. Comprueba la conexión e inténtalo de nuevo.')); };
-      x.ontimeout = function(){ rej(new Error('El envío tarda demasiado. Prueba con menos archivos o con mejor conexión.')); };
-      x.send(cuerpo);
-    });
+    // POST «simple» (text/plain, sin cookies ni seguimiento del progreso): Google no admite la consulta previa (CORS)
+    var pr = 5, tick = setInterval(function(){ pr = Math.min(90, pr + (90 - pr) * 0.08); $('eProg').firstChild.style.width = pr + '%'; }, 400);
+    var ctrl = ('AbortController' in window) ? new AbortController() : null, to = setTimeout(function(){ if (ctrl) ctrl.abort(); }, 180000);
+    return fetch(servidor(), { method:'POST', headers:{ 'Content-Type':'text/plain;charset=utf-8' }, body:cuerpo, credentials:'omit', redirect:'follow', signal: ctrl ? ctrl.signal : undefined })
+      .then(function(r){ return r.text(); })
+      .then(function(t){ try { return JSON.parse(t); } catch (e) { throw new Error('Respuesta no válida del servidor. Inténtalo de nuevo.'); } },
+            function(err){ throw new Error(err && err.name === 'AbortError' ? 'El envío tarda demasiado. Prueba con menos archivos o con mejor conexión.' : 'No se pudo enviar. Comprueba la conexión e inténtalo de nuevo.'); })
+      .then(function(r){ clearInterval(tick); clearTimeout(to); return r; }, function(e){ clearInterval(tick); clearTimeout(to); throw e; });
   }).then(function(r){
     if (!r.ok) throw new Error(/clave incorrecta|desconocida/i.test(r.error || '') ? 'Tu gestor todavía no ha activado los envíos. Avísale.' : (r.error || 'No se pudo enviar'));
     $('eProg').firstChild.style.width = '100%';
